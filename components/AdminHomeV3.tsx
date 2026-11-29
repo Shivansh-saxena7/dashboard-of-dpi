@@ -47,6 +47,7 @@ const KPI_LOOK: Record<Kpi["key"], { tint: Tint; icon: ReactNode }> = {
   calls: { tint: "gold", icon: <Phone size={18} aria-hidden /> },
   results: { tint: "champagne", icon: <ListChecks size={18} aria-hidden /> },
   pending: { tint: "amber", icon: <Clock size={18} aria-hidden /> },
+  missed: { tint: "amber", icon: <Bell size={18} aria-hidden /> },
   late: { tint: "red", icon: <AlertTriangle size={18} aria-hidden /> }
 };
 
@@ -236,8 +237,9 @@ export default function AdminHomeV3({ employeeId = null }: { employeeId?: string
   const numbers = teamNumbers.data?.members ?? null;
   const board = useMemo(() => boardRows(members, today.workload.data, numbers, filter, sort), [members, today.workload.data, numbers, filter, sort]);
   const counts = filterCounts(members);
-  const kpiList = kpis(members, today.workload.data, numbers, today.tiles.data ? { calls: today.tiles.data.calls, results: today.tiles.data.results } : null).filter(
-    (k) => k.value !== null || (k.key === "pending" ? teamNumbers.state !== "off" : k.key === "late" ? !today.workload.error : true)
+  // A tile without data is hidden (never a wrong 0); while its source is still loading it shows a shimmer.
+  const kpiList = kpis(members, today.workload.data, numbers).filter(
+    (k) => k.value !== null || (k.key === "on_shift" ? true : k.key === "late" ? !today.workload.error : teamNumbers.state !== "off")
   );
   const e = engine.engine.data;
   const hb = home.system.data?.heartbeats ?? [];
@@ -281,7 +283,7 @@ export default function AdminHomeV3({ employeeId = null }: { employeeId?: string
               </button>
             </div>
           </div>
-          <div className={`relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1 ${kpiList.length === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`} data-testid="admin3-kpis">
+          <div className={`relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1 ${kpiList.length >= 6 ? "xl:grid-cols-6" : kpiList.length === 5 ? "xl:grid-cols-5" : kpiList.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`} data-testid="admin3-kpis">
             {kpiList.map((k) => <KpiTile key={k.key} k={k} />)}
           </div>
         </section>
@@ -366,7 +368,8 @@ export default function AdminHomeV3({ employeeId = null }: { employeeId?: string
                         <option value="name">Name</option>
                         <option value="calls">Calls</option>
                         <option value="pending">Pending results</option>
-                        <option value="late">Late follow-ups</option>
+                        <option value="missed">Missed reminders</option>
+                        <option value="late">Overdue leads</option>
                       </select>
                     </label>
                   </div>
@@ -385,7 +388,8 @@ export default function AdminHomeV3({ employeeId = null }: { employeeId?: string
                         : ([
                             ["calls", r.calls, "mute"],
                             ["pending", r.pending, (r.pending ?? 0) > 0 ? "amber" : "mute"],
-                            ["late", r.late, (r.late ?? 0) > 0 ? "red" : "mute"],
+                            ["missed", r.missed, (r.missed ?? 0) > 0 ? "amber" : "mute"],
+                            ["overdue", r.late, (r.late ?? 0) > 0 ? "red" : "mute"],
                             ["untouched", r.untouched, (r.untouched ?? 0) > 0 ? "amber" : "mute"]
                           ] as [string, number | null, Tint | "mute"][]).filter(([, v]) => v !== null);
                       return (
@@ -419,7 +423,7 @@ export default function AdminHomeV3({ employeeId = null }: { employeeId?: string
                               <motion.div initial={reduce ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={reduce ? undefined : { height: 0, opacity: 0 }} transition={{ duration: 0.22 }}
                                 className="overflow-hidden" data-testid={`admin3-row-detail-${r.member.id}`}>
                                 <div className="flex flex-wrap items-center gap-3 px-4 pb-4 text-[13.5px] sm:pl-[4.25rem]" style={{ color: TEXT2 }}>
-                                  {!away && r.leads !== null && <span>{`${r.leads} open leads · ${r.late} late follow-ups · ${r.untouched} untouched`}</span>}
+                                  {!away && r.leads !== null && <span>{`${r.leads} open leads · ${r.late} overdue · ${r.untouched} untouched`}</span>}
                                   <Link href="/admin/leads" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 font-semibold" style={{ color: INK, boxShadow: "inset 0 0 0 1px #e6d9bb" }}><Briefcase size={15} style={{ color: GOLD }} aria-hidden /> Open leads</Link>
                                   <Link href="/admin/work-reports" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 font-semibold" style={{ color: INK, boxShadow: "inset 0 0 0 1px #e6d9bb" }}><FileText size={15} style={{ color: GOLD }} aria-hidden /> Work report</Link>
                                 </div>

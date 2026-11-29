@@ -9,7 +9,7 @@ export const TEAM_TODAY_TIMEOUT_MS = 8000;
 
 export interface AdminTeamToday {
   me: string | null;
-  members: { employee_id: string; calls: [number, number]; results: [number, number]; pending: number }[];
+  members: { employee_id: string; calls: [number, number]; results: [number, number]; pending: number; missed?: number }[];
   engine: { added: [number, number]; assigned: [number, number]; unowned: number };
   to_verify: { visits: number; bookings: number };
 }

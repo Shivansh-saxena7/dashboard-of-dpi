@@ -7,7 +7,8 @@
 --   me             the caller's own name (the Home greeting, same as the header's "Welcome back, ...")
 --   members[]      per active employee / team leader: calls (CALL clicks) and results (STATUS_UPDATE rows) today and
 --                  yesterday up to the same time (the same definitions as the Home tiles and the work report), and
---                  pending = active assignments whose last Call tap has no result saved after it.
+--                  pending = active assignments whose last Call tap has no result saved after it; missed = reminders
+--                  due yesterday with nothing done since (Employee Home v3 definition).
 --   engine         leads added today / yesterday so far, assignments today / yesterday so far, unowned open leads now
 --   to_verify      visits and bookings waiting for an admin to verify
 --   * SECURITY DEFINER, search_path pinned, refuses everyone except is_admin() (active admin / super_admin): 42501.
@@ -48,7 +49,16 @@ begin
         'pending', (select count(*) from lead_history h join leads l on l.id = h.lead_id
                      where h.employee_id = e.id and h.is_active and l.current_owner_id = e.id and l.merged_into_lead_id is null
                        and l.status not in ('JUNK') and h.last_call_click_at is not null
-                       and (h.outcome_at is null or h.outcome_at < h.last_call_click_at))
+                       and (h.outcome_at is null or h.outcome_at < h.last_call_click_at)),
+        -- missed = Employee Home v3's "missed reminder": the employee's own reminder due yesterday (IST, earliest one per
+        -- lead), on a lead the employee still holds, with nothing done on it since that reminder time.
+        'missed', (select count(*) from (
+                     select n.lead_id, min(n.reminder_at) as r from lead_notes n
+                     where n.employee_id = e.id and n.reminder_at >= v_ystart and n.reminder_at < v_start
+                     group by n.lead_id) m
+                   join lead_history h on h.lead_id = m.lead_id and h.employee_id = e.id and h.is_active
+                   join leads l on l.id = m.lead_id and l.current_owner_id = e.id and l.merged_into_lead_id is null
+                   where h.last_activity_at is null or h.last_activity_at < m.r)
       ) order by e.name)
       from employees e
       where e.is_active and e.role in ('employee', 'team_leader')), '[]'::jsonb),

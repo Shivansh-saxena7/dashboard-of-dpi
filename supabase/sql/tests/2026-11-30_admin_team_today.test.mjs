@@ -29,7 +29,8 @@ AS $function$
 $function$;
 create table leads (id uuid primary key default gen_random_uuid(), current_owner_id uuid, status text, merged_into_lead_id uuid, created_at timestamptz);
 create table lead_history (id uuid primary key default gen_random_uuid(), lead_id uuid, employee_id uuid, is_active boolean, assigned_at timestamptz,
-  last_call_click_at timestamptz, outcome_at timestamptz);
+  last_call_click_at timestamptz, outcome_at timestamptz, last_activity_at timestamptz);
+create table lead_notes (id uuid primary key default gen_random_uuid(), lead_id uuid, employee_id uuid, reminder_at timestamptz);
 create table contact_click_log (id uuid primary key default gen_random_uuid(), employee_id uuid, click_type text, clicked_at timestamptz);
 create table lead_activity_log (id uuid primary key default gen_random_uuid(), employee_id uuid, activity_type text, created_at timestamptz);
 create table site_visits (id uuid primary key default gen_random_uuid(), event_type text, verified_at timestamptz, denied_at timestamptz);
@@ -52,6 +53,15 @@ for (const [name, tap, out, status] of [["A", "now() - interval '10 minutes'", "
 }
 await db.exec(`insert into leads (current_owner_id, status, created_at) values (null, 'NEW', now() - interval '1 day 2 minutes'), (null, 'JUNK', now() - interval '3 days');
 insert into site_visits (event_type, verified_at, denied_at) values ('VISIT', null, null), ('BOOKED', null, null), ('BOOKED', now(), null), ('VISIT', null, now());`);
+// Missed reminders (Employee Home v3): due yesterday IST (earliest per lead), lead still held, nothing done since.
+// M1 missed; M2 acted after; M3 due today; M4 two reminders, acted after the earliest; M5 now held by someone else.
+const Y = "(((now() at time zone 'Asia/Kolkata')::date)::timestamp at time zone 'Asia/Kolkata')";
+for (const [owner, rems, act] of [[E4, [`${Y} - interval '2 hours'`], "null"], [E4, [`${Y} - interval '3 hours'`], `${Y} - interval '1 hour'`],
+  [E4, [`${Y} + interval '1 minute'`], "null"], [E4, [`${Y} - interval '5 hours'`, `${Y} - interval '1 hour'`], `${Y} - interval '2 hours'`], [E3, [`${Y} - interval '2 hours'`], "null"]]) {
+  await db.exec(`with l as (insert into leads (current_owner_id, status, created_at) values ('${owner}', 'CONNECTED', now() - interval '5 days') returning id),
+    h as (insert into lead_history (lead_id, employee_id, is_active, assigned_at, last_activity_at) select id, '${owner}', true, now() - interval '5 days', ${act} from l returning lead_id)
+    insert into lead_notes (lead_id, employee_id, reminder_at) select lead_id, '${E4}', r from h, unnest(array[${rems.join(", ")}]::timestamptz[]) r`);
+}
 const before = (await db.query("select (select count(*) from leads) + (select count(*) from lead_history) + (select count(*) from contact_click_log) n")).rows[0].n;
 
 const ok = [];
@@ -87,7 +97,8 @@ for (const [who, uid, me] of [["admin", U("a1"), "Fake Admin"], ["super_admin", 
   eq(`${who}: calls today / yesterday up to now (CALL only)`, m.calls, [2, 1]);
   eq(`${who}: results today / yesterday (STATUS_UPDATE only)`, m.results, [1, 1]);
   eq(`${who}: pending = last tap with no result after it (A, C; not B; not junk D)`, m.pending, 2);
-  eq(`${who}: no names or numbers per member`, Object.keys(m).sort(), ["calls", "employee_id", "pending", "results"]);
+  eq(`${who}: missed reminders (M1 only)`, m.missed, 1);
+  eq(`${who}: no names or numbers per member`, Object.keys(m).sort(), ["calls", "employee_id", "missed", "pending", "results"]);
   eq(`${who}: engine counts`, [j.engine.added, j.engine.assigned, j.engine.unowned], [[4, 1], [4, 0], 1]);
   eq(`${who}: to verify`, j.to_verify, { visits: 1, bookings: 1 });
 }

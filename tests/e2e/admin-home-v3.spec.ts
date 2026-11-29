@@ -73,7 +73,7 @@ const json = (b: unknown, status = 200) => ({ status, contentType: "application/
 const TEAM = {
   me: "Fake Admin Person",
   members: [
-    { employee_id: "e-on", calls: [12, 9], results: [9, 6], pending: 2 },
+    { employee_id: "e-on", calls: [12, 9], results: [9, 6], pending: 2, missed: 1 },
     { employee_id: "e-late", calls: [3, 5], results: [1, 4], pending: 1 },
     { employee_id: "e-leave", calls: [0, 0], results: [0, 0], pending: 0 }
   ],
@@ -117,7 +117,13 @@ test("v3 round 2: KPIs = board sums, priority inbox, team board filters + expand
   const rows = home.locator('[data-testid^="admin3-row-e-"][data-attention]');
   const flags = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-attention")));
   expect(flags.indexOf("0") === -1 || flags.lastIndexOf("1") < flags.indexOf("0")).toBe(true); // attention rows first
-  for (const [f, n] of [["on_shift", 1], ["late", 1], ["on_leave", 1], ["all", 3]] as const) {
+  // on shift = started (on time + late): tile, header and chip agree
+  await expect(home.getByTestId("admin3-kpi-on_shift-value").locator("[data-value]")).toHaveAttribute("data-value", "2");
+  await expect(home.getByTestId("admin3-team-summary")).toContainText("2/3 on shift");
+  await expect(home.getByTestId("admin3-filter-on_shift")).toContainText("2");
+  await expect(home.getByTestId("admin3-kpi-missed-value").locator("[data-value]")).toHaveAttribute("data-value", "1");
+  await expect(rowOn.getByTestId("admin3-row-numbers")).toContainText("1 missed");
+  for (const [f, n] of [["on_shift", 2], ["late", 1], ["on_leave", 1], ["all", 3]] as const) {
     await home.getByTestId(`admin3-filter-${f}`).click();
     await expect(rows).toHaveCount(n);
   }
@@ -163,9 +169,11 @@ for (const mode of ["missing", "refused"] as const) {
     const home = page.getByTestId("admin-home-v3");
     await expect(home.getByTestId("admin3-numbers-off")).toBeVisible();
     // no empty metrics: no pending tile, no calls/pending chips, no results/calls bar, no "—"
-    await expect(home.getByTestId("admin3-kpi-pending")).toHaveCount(0);
-    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).toContainText("late");
+    for (const k of ["calls", "results", "pending", "missed"]) await expect(home.getByTestId(`admin3-kpi-${k}`)).toHaveCount(0); // hidden, never a wrong 0
+    await expect(home.getByTestId("admin3-kpi-on_shift")).toBeVisible();
+    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).toContainText("overdue");
     await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).not.toContainText("calls");
+    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).not.toContainText("missed");
     await expect(home.getByTestId("admin3-team")).not.toContainText("—");
     await expect(home.getByTestId("admin3-team")).not.toContainText("Results / calls");
     await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-state")).toBeVisible();

@@ -317,6 +317,8 @@ if (!shell.includes("aria-busy={busy}")) problems.push("Refresh: busy state");
   if (br[0].member.id !== "a" || br.find((r) => r.member.id === "b").calls !== 0 || av.boardRows(m, null, null, "late").length !== 0 || av.boardRows(m, wl, null, "not_started")[0].member.id !== "b") problems.push("Admin Home v3: board rows, filters, attention first");
   const k = av.kpis(m, wl, bnum, null);
   if (k.find((x) => x.key === "calls").value !== 4 || k.find((x) => x.key === "pending").value !== 2 || k.find((x) => x.key === "late").value !== 3 || av.kpis(m, null, null, null).find((x) => x.key === "pending").value !== null) problems.push("Admin Home v3: hero KPIs = sums of the board rows");
+  const fc = av.filterCounts([{ id: "x1", state: "ON_SHIFT" }, { id: "x2", state: "LATE" }, { id: "x3", state: "IN_GRACE" }]);
+  if (fc.on_shift !== 2 || fc.late !== 1 || av.kpis([{ id: "x1", state: "ON_SHIFT" }, { id: "x2", state: "LATE" }], null, null).find((x) => x.key === "on_shift").value !== 2 || av.kpis(m, wl, null).some((x) => ["calls", "results", "pending", "missed"].includes(x.key) && x.value !== null)) problems.push("Admin Home v3: on shift = started (on time + late); no RPC = no calls/results/pending/missed numbers");
   if (av.teamRows(m, wl, "overdue")[0].member.id !== "a" || av.teamRows(m, wl, "name")[0].member.id !== "b" || av.teamRows(m, null, "status")[0].member.id !== "a") problems.push("Admin Home v3: team sorts");
   const ts = av.teamSummary(m);
   if (ts.onShift !== 1 || ts.notStarted !== 1 || ts.total !== 2) problems.push("Admin Home v3: team summary from the same members");

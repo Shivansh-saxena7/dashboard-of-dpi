@@ -56,7 +56,7 @@ export const ADMIN_HOME_VARIANT_KEY = "admin-home-variant:v1";
 // Numbers per employee: calls / results / pending from get_admin_team_today (null when it is not there), late /
 // untouched from the existing workload read (null until loaded). Hero KPIs are sums of exactly these rows.
 export type BoardFilter = "all" | "on_shift" | "late" | "not_started" | "on_leave";
-export type BoardSort = "attention" | "name" | "calls" | "pending" | "late";
+export type BoardSort = "attention" | "name" | "calls" | "pending" | "missed" | "late";
 export interface BoardRow {
   member: TeamMember;
   word: string;
@@ -65,16 +65,19 @@ export interface BoardRow {
   calls: number | null;
   results: number | null;
   pending: number | null;
+  missed: number | null;
   late: number | null;
   untouched: number | null;
   leads: number | null;
   attention: boolean;
 }
 type Workload = Map<string, { leads: number; overdue: number; untouched: number }> | null;
-type TeamNumbers = { employee_id: string; calls: [number, number]; results: [number, number]; pending: number }[] | null;
+type TeamNumbers = { employee_id: string; calls: [number, number]; results: [number, number]; pending: number; missed?: number }[] | null;
 
+// On shift = started the shift today, on time or late (the same rule as the old Home); in grace = not started yet.
+// The hero tile, the board header and the filter chips all count from this one map.
 const FILTER_STATES: Record<Exclude<BoardFilter, "all">, string[]> = {
-  on_shift: ["ON_SHIFT", "IN_GRACE"],
+  on_shift: ["ON_SHIFT", "LATE"],
   late: ["LATE"],
   not_started: ["NOT_STARTED", "NOT_STARTED_YET"],
   on_leave: ["ON_LEAVE", "DAY_OFF"]
@@ -88,19 +91,21 @@ export function boardRows(members: TeamMember[], workload: Workload, numbers: Te
     const w = workload ? workload.get(m.id) ?? { leads: 0, overdue: 0, untouched: 0 } : null;
     const calls = numbers ? n?.calls[0] ?? 0 : null;
     const pending = numbers ? n?.pending ?? 0 : null;
+    const missed = numbers ? n?.missed ?? 0 : null;
     const late = w ? w.overdue : null;
     return {
       member: m,
       word: v.word,
       severity: v.severity,
-      ring: m.state === "ON_SHIFT" || m.state === "IN_GRACE" ? "green" : m.state === "LATE" || m.state === "NOT_STARTED" ? "amber" : "grey",
+      ring: m.state === "ON_SHIFT" ? "green" : m.state === "LATE" || m.state === "NOT_STARTED" ? "amber" : "grey",
       calls,
       results: numbers ? n?.results[0] ?? 0 : null,
       pending,
+      missed,
       late,
       untouched: w ? w.untouched : null,
       leads: w ? w.leads : null,
-      attention: m.state === "NOT_STARTED" || m.state === "LATE" || (pending ?? 0) > 0 || (late ?? 0) > 0
+      attention: m.state === "NOT_STARTED" || m.state === "LATE" || (pending ?? 0) > 0 || (missed ?? 0) > 0 || (late ?? 0) > 0
     };
   });
   const shown = filter === "all" ? rows : rows.filter((r) => FILTER_STATES[filter].includes(r.member.state));
@@ -117,22 +122,24 @@ export function filterCounts(members: TeamMember[]): Record<BoardFilter, number>
 }
 
 export interface Kpi {
-  key: "on_shift" | "calls" | "results" | "pending" | "late";
+  key: "on_shift" | "calls" | "results" | "pending" | "missed" | "late";
   label: string;
   value: number | null;
   yesterday: number | null;
 }
-export function kpis(members: TeamMember[], workload: Workload, numbers: TeamNumbers, fallback: { calls: [number, number]; results: [number, number] } | null): Kpi[] {
+// Calls, results, pending and missed come only from get_admin_team_today (null without it: the tile is hidden, never a wrong 0).
+export function kpis(members: TeamMember[], workload: Workload, numbers: TeamNumbers): Kpi[] {
   const ids = new Set(members.map((m) => m.id));
   const mine = numbers ? numbers.filter((n) => ids.has(n.employee_id)) : null;
   const sum = (f: (n: NonNullable<TeamNumbers>[number]) => number) => (mine ? mine.reduce((s, n) => s + f(n), 0) : null);
   const onShift = members.filter((m) => FILTER_STATES.on_shift.includes(m.state)).length;
   return [
     { key: "on_shift", label: "On shift", value: members.length ? onShift : null, yesterday: null },
-    { key: "calls", label: "Calls today", value: sum((n) => n.calls[0]) ?? fallback?.calls[0] ?? null, yesterday: sum((n) => n.calls[1]) ?? fallback?.calls[1] ?? null },
-    { key: "results", label: "Results saved", value: sum((n) => n.results[0]) ?? fallback?.results[0] ?? null, yesterday: sum((n) => n.results[1]) ?? fallback?.results[1] ?? null },
+    { key: "calls", label: "Calls today", value: sum((n) => n.calls[0]), yesterday: sum((n) => n.calls[1]) },
+    { key: "results", label: "Results saved", value: sum((n) => n.results[0]), yesterday: sum((n) => n.results[1]) },
     { key: "pending", label: "Pending results", value: sum((n) => n.pending), yesterday: null },
-    { key: "late", label: "Late follow-ups", value: workload ? members.reduce((s, m) => s + (workload.get(m.id)?.overdue ?? 0), 0) : null, yesterday: null }
+    { key: "missed", label: "Missed reminders", value: sum((n) => n.missed ?? 0), yesterday: null },
+    { key: "late", label: "Overdue leads", value: workload ? members.reduce((s, m) => s + (workload.get(m.id)?.overdue ?? 0), 0) : null, yesterday: null }
   ];
 }
 
