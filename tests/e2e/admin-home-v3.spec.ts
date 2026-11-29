@@ -101,6 +101,11 @@ test("v3 round 2: KPIs = board sums, priority inbox, team board filters + expand
   await expect(home.getByTestId("admin3-kpi-results-value").locator("[data-value]")).toHaveAttribute("data-value", "10");
   await expect(home.getByTestId("admin3-kpi-pending-value").locator("[data-value]")).toHaveAttribute("data-value", "3");
   await expect(home.getByTestId("admin3-kpi-calls")).toContainText("vs yesterday");
+  // round 4: default filter All, donut, tinted cards, system banner
+  await expect(home.getByTestId("admin3-filter-all")).toHaveAttribute("aria-pressed", "true");
+  await expect(home.getByTestId("admin3-donut")).toBeVisible();
+  await expect(home.getByTestId("admin3-system-banner")).toBeVisible();
+  for (const [id, tint] of [["admin3-action", "amber"], ["admin3-team", "gold"], ["admin3-engine", "green"], ["admin3-sales", "champagne"], ["admin3-links", "champagne"]] as const) await expect(home.getByTestId(id)).toHaveAttribute("data-tint", tint);
   // priority inbox: worst first, badge = rows
   const actions = home.locator('[data-testid^="admin3-action-"][data-severity]');
   await expect(actions.first()).toHaveAttribute("data-severity", "critical");
@@ -142,11 +147,11 @@ test("v3 round 2: KPIs = board sums, priority inbox, team board filters + expand
       expect(team.x).toBeGreaterThan(act.x + act.width - 1);
       expect(Math.abs(team.height - act.height)).toBeLessThan(4); // equal-height cards in a row
       expect(await noSideScroll(page)).toBe(true);
-      await page.screenshot({ path: `${SHOTS}/r2-${w}x${h}.png` });
-      await page.screenshot({ path: `${SHOTS}/r2-${w}x${h}-full.png`, fullPage: true });
+      await page.screenshot({ path: `${SHOTS}/r4-${w}x${h}.png` });
+      await page.screenshot({ path: `${SHOTS}/r4-${w}x${h}-full.png`, fullPage: true });
     }
   } else {
-    await page.screenshot({ path: `${SHOTS}/r2-${info.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: `${SHOTS}/r4-${info.project.name}.png`, fullPage: true });
   }
 });
 
@@ -157,8 +162,12 @@ for (const mode of ["missing", "refused"] as const) {
     await page.goto("/admin");
     const home = page.getByTestId("admin-home-v3");
     await expect(home.getByTestId("admin3-numbers-off")).toBeVisible();
-    await expect(home.getByTestId("admin3-kpi-pending-value")).toHaveText("—");
-    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).toContainText("— calls");
+    // no empty metrics: no pending tile, no calls/pending chips, no results/calls bar, no "—"
+    await expect(home.getByTestId("admin3-kpi-pending")).toHaveCount(0);
+    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).toContainText("late");
+    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).not.toContainText("calls");
+    await expect(home.getByTestId("admin3-team")).not.toContainText("—");
+    await expect(home.getByTestId("admin3-team")).not.toContainText("Results / calls");
     await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-state")).toBeVisible();
     await expect(home.getByTestId("admin3-greeting")).toHaveText(/^Good (morning|afternoon|evening)$/);
     await expect(home.getByTestId("admin3-engine-extra")).toHaveCount(0);
@@ -201,3 +210,30 @@ test("screenshots: previous Admin Home", async ({ page, context }, info) => {
   if (info.project.name === "desktop-chromium") await page.setViewportSize({ width: 1366, height: 768 });
   await page.screenshot({ path: `${SHOTS}/old-${info.project.name}.png`, fullPage: info.project.name !== "desktop-chromium" });
 });
+
+for (const [w, h] of [[375, 667], [390, 844]] as const) {
+  test(`phone ${w}x${h}: KPIs 2 columns, filter chips one scrollable row, no empty metrics on leave, no side scroll, 44px`, async ({ page, context }, info) => {
+    test.skip(info.project.name === "desktop-chromium", "phone sizes");
+    await setup(context, page);
+    needsAction();
+    await teamRpc(context, "ok");
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/admin");
+    const home = page.getByTestId("admin-home-v3");
+    await expect(home.getByTestId("admin3-kpi-pending-value").locator("[data-value]")).toHaveAttribute("data-value", "3");
+    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).toContainText("12 calls");
+    const tiles = await home.locator('[data-testid^="admin3-kpi-"]:not([data-testid$="-value"])').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: Math.round(r.x), w: Math.round(r.width) })));
+    expect(new Set(tiles.slice(0, 4).map((t) => t.x)).size).toBe(2); // 2 columns
+    if (tiles.length % 2 === 1) expect(tiles[tiles.length - 1].w).toBeGreaterThan(tiles[0].w * 1.8); // lone last tile full width
+    const chipYs = await home.locator('[data-testid^="admin3-filter-"]:not([data-testid="admin3-filters"])').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
+    expect(new Set(chipYs).size).toBe(1); // one row
+    const sortBox = (await home.getByTestId("admin3-sort").boundingBox())!;
+    expect(Math.abs(sortBox.y - chipYs[0])).toBeLessThan(6); // sort sits on the same row
+    await expect(home.getByTestId("admin3-row-e-leave").getByTestId("admin3-row-numbers")).toHaveCount(0);
+    await expect(home.getByTestId("admin3-row-e-leave")).not.toContainText("calls");
+    for (const a of await home.locator("a, button, select").all()) if (await a.isVisible()) expect((await a.boundingBox())!.height, (await a.textContent()) ?? "").toBeGreaterThanOrEqual(44);
+    expect(await noSideScroll(page)).toBe(true);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${SHOTS}/r4-${info.project.name}-${w}x${h}.png`, fullPage: true });
+  });
+}

@@ -307,7 +307,7 @@ if (!shell.includes("aria-busy={busy}")) problems.push("Refresh: busy state");
   if (/setInterval\(|\.channel\(|purple|violet|fuchsia|dark:/.test(v3 + read("lib/adminHomeV3.ts") + read("components/AdminHomeGate.tsx"))) problems.push("Admin Home v3: no polling, no channel, no purple, light only");
   if (!v3.includes("<AdminSocialDashboard poll={false} />") || !v3.includes("{socialOpen && (")) problems.push("Admin Home v3: social dashboard mounted only when opened, no polling");
   if (!v3.includes("useReducedMotion") || !v3.includes('from "@/lib/leadCardLook"')) problems.push("Admin Home v3: reduced motion, existing palette");
-  if (/#[0-9a-fA-F]{6}/.test(v3.replace(/#(FFFDF8|F3ECDA|D4AF37|FBF9F4|9c7a1f|fff8f5|fbd5d5|b42318|fff3dc|fbe3b6|92400e|e2f7eb|c9ecd8|166534|e6d9bb|7d6028|eef2f7|e2e8f0|475569|e8edf3|16a34a)\b/g, ""))) problems.push("Admin Home v3: colours only from the existing palette");
+  if (/#[0-9a-fA-F]{6}/.test(v3.replace(/#(FFFDF8|F3ECDA|D4AF37|FBF9F4|9c7a1f|fff8f5|fbd5d5|b42318|fff3dc|fbe3b6|92400e|e2f7eb|c9ecd8|166534|e6d9bb|7d6028|eef2f7|e2e8f0|475569|e8edf3|16a34a|F4EFE3)\b/g, ""))) problems.push("Admin Home v3: colours only from the existing palette");
   const av = require(path.join(root, "lib/adminHomeV3.ts"));
   if (av.adminHomeVariantFromUrl("?home=a1", "dashboard.divyapadma.com") !== "v3" || av.adminHomeVariantFromUrl("?home=a1", "x.vercel.app") !== "a1") problems.push("Admin Home v3: ?home=a1 only on preview / local");
   const m = [{ id: "a", name: "Zed", state: "ON_SHIFT", startedAt: null, inGrace: false, band: null }, { id: "b", name: "Amy", state: "NOT_STARTED", startedAt: null, inGrace: false, band: null }];
