@@ -84,7 +84,7 @@ async function axe(page: Page) {
 for (const role of ["admin", "super_admin"] as const) {
   test(`All clear (${role}): calm sentence, every card loaded, axe clean`, async ({ page, context }, info) => {
     await setup(context, page, role);
-    await page.goto("/admin");
+    await page.goto("/admin?home=a1");
     await settled(page);
     await expect(page.getByTestId("admin-all-clear")).toBeVisible();
     await expect(page.getByTestId("admin-needs-live")).toHaveAttribute("aria-live", "polite");
@@ -95,7 +95,7 @@ for (const role of ["admin", "super_admin"] as const) {
   test(`Needs action (${role}): worst first, announced, axe clean`, async ({ page, context }, info) => {
     await setup(context, page, role);
     needsAction();
-    await page.goto("/admin");
+    await page.goto("/admin?home=a1");
     await settled(page);
     const rows = page.getByTestId("admin-needs-live").locator("li a");
     await expect(rows.first()).toHaveAttribute("data-severity", "critical");
@@ -110,7 +110,7 @@ for (const role of ["admin", "super_admin"] as const) {
 test("errors: each failed card says what failed + Retry; the rest still shows", async ({ page, context }, info) => {
   await setup(context, page);
   for (const t of ["cron_heartbeats", "contact_click_log", "rpc/get_admin_guard_event_counts", "site_visits"]) state.fail.add(t);
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   for (const id of ["admin-retry-system", "admin-retry-today", "admin-retry-engine", "admin-retry-sales"]) await expect(page.getByTestId(id)).toBeVisible();
   await expect(page.getByTestId("admin-partial")).toBeVisible();
   await expect(page.getByTestId("admin-team-state-e-late").locator("visible=true")).toBeVisible();
@@ -128,7 +128,7 @@ test("loading: the shell (date, Updated, Refresh) shows at once, cards show skel
     if (!/\/(employees|lead_engine_settings)$/.test(p)) await new Promise((r) => setTimeout(r, 4000));
     await route.fallback();
   });
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByRole("heading", { name: "Today at a glance" })).toBeVisible();
   await expect(page.getByTestId("admin-refresh")).toHaveText("Refreshing…");
   await expect(page.locator("[data-testid=admin-home-a1] [data-skeleton]").first()).toBeVisible();
@@ -141,7 +141,7 @@ test("keyboard: Refresh -> Needs action rows (worst first) -> System health; the
   // read from the page (links and buttons in document order = the order Safari's "highlight each item" Tab follows).
   await setup(context, page);
   needsAction();
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await settled(page);
   await page.getByTestId("admin-refresh").focus();
   const order: string[] = [];
@@ -185,7 +185,7 @@ test("read load: count every read on open, how many at once, none repeating on a
     if (rec) rec.done = Date.now();
   });
   const t0 = Date.now();
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByRole("heading", { name: "Today at a glance" })).toBeVisible();
   const shellMs = Date.now() - t0;
   await settled(page);

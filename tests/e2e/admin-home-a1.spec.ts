@@ -42,7 +42,7 @@ async function setup(context: BrowserContext, role: "admin" | "super_admin" = "a
 }
 
 async function openAdmin(page: Page) {
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
 }
 
 for (const [label, settings] of [

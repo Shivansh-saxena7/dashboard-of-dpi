@@ -85,7 +85,7 @@ const desktop = (info: { project: { name: string } }) => info.project.name === "
 test("flag off: no Today so far, no Team today", async ({ page, context }) => {
   await setup(context, page);
   state.settings.admin_home_mode = "off";
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await page.waitForTimeout(2000);
   await expect(page.getByTestId("admin-today")).toHaveCount(0);
   await expect(page.getByTestId("admin-team")).toHaveCount(0);
@@ -94,7 +94,7 @@ test("flag off: no Today so far, no Team today", async ({ page, context }) => {
 for (const role of ["admin", "super_admin"] as const) {
   test(`Today so far + Team today (${role}): counts vs yesterday, zero grey, states, bands, screenshot`, async ({ page, context }, info) => {
     await setup(context, page, role);
-    await page.goto("/admin");
+    await page.goto("/admin?home=a1");
     await expect(page.getByTestId("admin-today")).toBeVisible();
     await expect(page.getByTestId("admin-tile-calls")).toContainText("3");
     await expect(page.getByTestId("admin-tile-calls-delta")).toHaveText("▲ 2 more");
@@ -128,7 +128,7 @@ for (const role of ["admin", "super_admin"] as const) {
 
 test("workload: not read on load or Refresh; read once on Show workload; overdue = the card badge", async ({ page, context }, info) => {
   await setup(context, page);
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-show-workload")).toBeVisible();
   await page.getByTestId("admin-refresh").click();
   await page.waitForTimeout(1500);
@@ -148,7 +148,7 @@ test("workload: not read on load or Refresh; read once on Show workload; overdue
 test("one card fails: Today so far says so + Retry, Team today still shows", async ({ page, context }) => {
   await setup(context, page);
   state.fail.add("contact_click_log");
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-retry-today")).toHaveText("Couldn't load today's numbers. Tap to try again.");
   await expect(page.getByTestId("admin-team-state-e-late").locator("visible=true")).toBeVisible();
   await expect.poll(() => state.anomalies.some((a) => a.message.startsWith("admin-home:today:"))).toBe(true);
@@ -159,7 +159,7 @@ test("one card fails: Today so far says so + Retry, Team today still shows", asy
 
 test("axe: colour contrast and target size with the A2 cards", async ({ page, context }) => {
   await setup(context, page);
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-tile-calls-delta")).toBeVisible();
   await expect(page.getByTestId("admin-team-state-e-late").locator("visible=true")).toBeVisible();
   await page.waitForTimeout(400);

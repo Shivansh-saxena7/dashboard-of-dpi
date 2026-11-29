@@ -91,7 +91,7 @@ eq("no-shift: Ravi only (Testing excluded, Asha too new, Neha worked, Admin not 
 
 // 5) Guards
 const page = read("app/admin/page.tsx");
-if (!has(page, "useAdminHomeMode()") || !has(page, "mode.on && mode.employeeId ? <AdminHomeA1 employeeId={mode.employeeId} /> : <AdminSocialDashboard />")) problems.push("app/admin/page.tsx: new Home only when the flag is on; otherwise the old dashboard");
+if (!has(page, "useAdminHomeMode()") || !has(page, "mode.on && mode.employeeId ? <AdminHomeGate employeeId={mode.employeeId} /> : <AdminSocialDashboard />")) problems.push("app/admin/page.tsx: new Home only when the flag is on; otherwise the old dashboard");
 const social = read("components/AdminSocialDashboard.tsx");
 // After A0 (main, 2026-11-20) the old dashboard never polls: it loads on open, date change, foreground (>= 1 min) or Refresh.
 if (!has(social, "{ poll = true }") || social.includes("setInterval(") || !has(social, "visibilitychange") || !has(social, "admin-dashboard-refresh")) problems.push("AdminSocialDashboard: A0 loading (no interval, foreground reload, Refresh button); poll prop kept for callers");
@@ -283,6 +283,33 @@ if (!shell.includes("aria-busy={busy}")) problems.push("Refresh: busy state");
   for (const need of ["security definer", "set search_path = public", "public.is_admin()", "errcode = '42501'", "interval '2 days'", "from public;", "from anon;", "to authenticated;"])
     if (!sql.includes(need)) problems.push("restore counts SQL draft: missing " + need);
   if (/grant[^;]*ons+(tables+)?public.lead_restore_log|alters+tables+public.lead_restore_log|policy/i.test(sql.replace(/^--.*$/gm, ""))) problems.push("restore counts SQL draft: lead_restore_log grants / policies must not change");
+}
+
+// ---- Admin Home v3 (2026-11-29): "control room", additive ----
+{
+  const crypto = require("crypto");
+  const sha = (p) => crypto.createHash("sha256").update(read(p).replace(/\r\n/g, "\n")).digest("hex").slice(0, 16);
+  const same = {
+    "components/AdminHomeA1.tsx": "3bd8a45c6e533058", "components/AdminTodayCards.tsx": "20fb4348b3b7902c", "components/AdminEngineCard.tsx": "95355c0a530146c0",
+    "components/AdminSalesCards.tsx": "7f7a33ed8091bef0", "components/AdminHomeUi.tsx": "388f62f4c6e26528", "lib/useAdminHome.ts": "d3ab9ce7754ecbb0",
+    "lib/useAdminToday.ts": "e8f6a0b9c4cfbd1b", "lib/useAdminEngine.ts": "81f782aa1da6cff8", "lib/useAdminSales.ts": "391d3416f2093746",
+    "lib/adminHome.ts": "72747eaa8e290c7d", "lib/useAdminHomeMode.ts": "0ed876338c5d1839", "components/AdminSocialDashboard.tsx": "f4b67759d1d0ad1f"
+  };
+  for (const [p, h] of Object.entries(same)) if (sha(p) !== h) problems.push(p + ": must stay byte for byte (Admin Home v3 is additive)");
+  const v3 = read("components/AdminHomeV3.tsx");
+  for (const hook of ["useAdminHome()", "useAdminToday()", "useAdminEngine(employeeId)", "useAdminSales()"]) if (!v3.includes(hook)) problems.push("Admin Home v3: numbers from the existing hook " + hook);
+  if (/\.from\(|\.rpc\(|supabase/.test(v3) || /\.from\(|\.rpc\(|supabase/.test(read("lib/adminHomeV3.ts"))) problems.push("Admin Home v3: no own database read");
+  if (/setInterval\(|\.channel\(|purple|violet|fuchsia|dark:/.test(v3 + read("lib/adminHomeV3.ts") + read("components/AdminHomeGate.tsx"))) problems.push("Admin Home v3: no polling, no channel, no purple, light only");
+  if (!v3.includes("<AdminSocialDashboard poll={false} />") || !v3.includes("{socialOpen && (")) problems.push("Admin Home v3: social dashboard mounted only when opened, no polling");
+  if (!v3.includes("useReducedMotion") || !v3.includes('from "@/lib/leadCardLook"')) problems.push("Admin Home v3: reduced motion, existing palette");
+  if (/#[0-9a-fA-F]{6}/.test(v3.replace(/#(FFFDF8|F3ECDA|D4AF37|FBF9F4|9c7a1f|fff8f5|fbd5d5|b42318|fff3dc|fbe3b6|92400e|e2f7eb|c9ecd8|166534|e6d9bb|7d6028|eef2f7|e2e8f0|475569|e8edf3)\b/g, ""))) problems.push("Admin Home v3: colours only from the existing palette");
+  const av = require(path.join(root, "lib/adminHomeV3.ts"));
+  if (av.adminHomeVariantFromUrl("?home=a1", "dashboard.divyapadma.com") !== "v3" || av.adminHomeVariantFromUrl("?home=a1", "x.vercel.app") !== "a1") problems.push("Admin Home v3: ?home=a1 only on preview / local");
+  const m = [{ id: "a", name: "Zed", state: "ON_SHIFT", startedAt: null, inGrace: false, band: null }, { id: "b", name: "Amy", state: "NOT_STARTED", startedAt: null, inGrace: false, band: null }];
+  const wl = new Map([["a", { leads: 5, overdue: 3, untouched: 1 }], ["b", { leads: 9, overdue: 0, untouched: 4 }]]);
+  if (av.teamRows(m, wl, "overdue")[0].member.id !== "a" || av.teamRows(m, wl, "name")[0].member.id !== "b" || av.teamRows(m, null, "status")[0].member.id !== "a") problems.push("Admin Home v3: team sorts");
+  const ts = av.teamSummary(m);
+  if (ts.onShift !== 1 || ts.notStarted !== 1 || ts.total !== 2) problems.push("Admin Home v3: team summary from the same members");
 }
 
 if (problems.length) {

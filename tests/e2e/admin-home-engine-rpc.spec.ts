@@ -30,7 +30,7 @@ async function setup(context: BrowserContext, page: Page, role: "admin" | "super
 for (const role of ["admin", "super_admin"] as const) {
   test(`success (${role}): counts come from the RPC, no 500 cap, no direct table read, no error`, async ({ page, context }) => {
     await setup(context, page, role);
-    await page.goto("/admin");
+    await page.goto("/admin?home=a1");
     await expect(page.getByTestId("admin-engine")).toBeVisible();
     await expect(page.getByTestId("admin-engine-refused")).toContainText("700");
     await expect(page.getByTestId("admin-engine-refused-delta")).toHaveText("▲ 697 more");
@@ -48,7 +48,7 @@ for (const role of ["admin", "super_admin"] as const) {
 test("RPC refused (42501): Couldn't load + report once; Retry after it works shows the numbers", async ({ page, context }) => {
   await setup(context, page);
   state.fail.add("rpc/get_admin_guard_event_counts");
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-retry-engine")).toHaveText(COULDNT);
   await expect.poll(() => state.anomalies.some((a) => a.message.startsWith("admin-home:engine:"))).toBe(true);
   await expect(page.getByTestId("admin-team")).toBeVisible();
@@ -62,7 +62,7 @@ test("RPC refused (42501): Couldn't load + report once; Retry after it works sho
 test("flag off: old dashboard, the guard RPC and the table are never asked", async ({ page, context }) => {
   await setup(context, page);
   state.settings.admin_home_mode = "off";
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await page.waitForTimeout(2500);
   await expect(page.getByTestId("admin-engine")).toHaveCount(0);
   expect(state.guardRpcCalls).toBe(0);

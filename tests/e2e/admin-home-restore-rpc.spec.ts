@@ -29,7 +29,7 @@ async function setup(context: BrowserContext, page: Page, role: "admin" | "super
 for (const role of ["admin", "super_admin"] as const) {
   test(`success (${role}): protections come from the RPC, no 200 cap, no direct table read, no error`, async ({ page, context }) => {
     await setup(context, page, role);
-    await page.goto("/admin");
+    await page.goto("/admin?home=a1");
     await expect(page.getByTestId("admin-engine")).toBeVisible();
     await expect(page.getByTestId("admin-engine-protected")).toContainText("250");
     await expect(page.getByTestId("admin-engine-protected")).toContainText("first ends 21 Nov");
@@ -45,7 +45,7 @@ for (const role of ["admin", "super_admin"] as const) {
 test("restore RPC refused (42501): Couldn't load + reported; Retry after it works shows the numbers", async ({ page, context }) => {
   await setup(context, page);
   state.fail.add("rpc/get_admin_restore_protection_counts");
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-retry-engine")).toHaveText(COULDNT);
   await expect.poll(() => state.anomalies.some((a) => a.message.startsWith("admin-home:engine:"))).toBe(true);
   await expect(page.getByTestId("admin-team")).toBeVisible();
@@ -59,7 +59,7 @@ test("restore RPC refused (42501): Couldn't load + reported; Retry after it work
 test("flag off: old dashboard, the restore RPC and the table are never asked", async ({ page, context }) => {
   await setup(context, page);
   state.settings.admin_home_mode = "off";
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await page.waitForTimeout(2500);
   await expect(page.getByTestId("admin-engine")).toHaveCount(0);
   expect(state.restoreRpcCalls).toBe(0);

@@ -43,7 +43,7 @@ async function setup(context: BrowserContext, page: Page, role: "admin" | "super
 test("flag off: no Lead engine card, the positive-junk list is never asked", async ({ page, context }) => {
   await setup(context, page);
   state.settings.admin_home_mode = "off";
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await page.waitForTimeout(2000);
   await expect(page.getByTestId("admin-engine")).toHaveCount(0);
   expect(state.positiveJunkCalls).toBe(0);
@@ -52,7 +52,7 @@ test("flag off: no Lead engine card, the positive-junk list is never asked", asy
 for (const role of ["admin", "super_admin"] as const) {
   test(`Lead engine today (${role}): numbers vs yesterday, guard rows, nothing heavy on load, screenshot`, async ({ page, context }, info) => {
     await setup(context, page, role);
-    await page.goto("/admin");
+    await page.goto("/admin?home=a1");
     await expect(page.getByTestId("admin-engine")).toBeVisible();
     await expect(page.getByTestId("admin-engine-recycled")).toContainText("3");
     await expect(page.getByTestId("admin-engine-recycled-delta")).toHaveText("▼ 2 fewer");
@@ -75,7 +75,7 @@ for (const role of ["admin", "super_admin"] as const) {
 
 test("positive junk: Check once -> amber Needs action row = the Positive-history Junk page's All; Refresh does not ask again", async ({ page, context }, info) => {
   await setup(context, page);
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   const check = page.getByTestId("admin-check-positive-junk");
   expect((await check.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await check.click();
@@ -99,7 +99,7 @@ test("zero: no positive junk -> row hidden, grey 0; no recycles -> grey 0", asyn
   await setup(context, page);
   state.positiveJunk = { rows: [] };
   state.recycles = [];
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-engine-recycled")).toHaveAttribute("data-tone", "zero");
   await page.getByTestId("admin-check-positive-junk").click();
   await expect(page.getByTestId("admin-engine-pj-count")).toContainText("0");
@@ -110,7 +110,7 @@ test("one card fails: Lead engine says so + Retry, Team today still shows; a fai
   await setup(context, page);
   state.fail.add("rpc/get_admin_guard_event_counts");
   state.fail.add("rpc/get_positive_junk_leads");
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-retry-engine")).toHaveText("Couldn't load the lead engine numbers. Tap to try again.");
   await expect(page.getByTestId("admin-team")).toBeVisible();
   await expect.poll(() => state.anomalies.some((a) => a.message.startsWith("admin-home:engine:"))).toBe(true);
@@ -126,7 +126,7 @@ test("one card fails: Lead engine says so + Retry, Team today still shows; a fai
 
 test("axe: colour contrast and target size with the Lead engine card", async ({ page, context }) => {
   await setup(context, page);
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-engine-recycled")).toBeVisible();
   await page.getByTestId("admin-check-positive-junk").click();
   await expect(page.getByTestId("admin-row-positive-junk")).toBeVisible();

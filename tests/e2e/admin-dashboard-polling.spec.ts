@@ -20,7 +20,7 @@ async function openDashboard(context: BrowserContext, page: Page) {
     return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
   await page.clock.install({ time: new Date("2026-11-20T09:00:00+05:30") });
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-dashboard-refresh")).toHaveText("Refresh");
   await expect.poll(() => apiCalls).toBeGreaterThanOrEqual(1);
   await page.clock.runFor(2000);

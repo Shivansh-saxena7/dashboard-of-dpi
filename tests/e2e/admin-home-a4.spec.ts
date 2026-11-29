@@ -51,7 +51,7 @@ async function setup(context: BrowserContext, page: Page, role: "admin" | "super
 test("flag off: no Visits and bookings, no System controls", async ({ page, context }) => {
   await setup(context, page);
   state.settings.admin_home_mode = "off";
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await page.waitForTimeout(2000);
   await expect(page.getByTestId("admin-sales")).toHaveCount(0);
   await expect(page.getByTestId("admin-controls")).toHaveCount(0);
@@ -60,7 +60,7 @@ test("flag off: no Visits and bookings, no System controls", async ({ page, cont
 for (const role of ["admin", "super_admin"] as const) {
   test(`A4 cards (${role}): visits, bookings, junk today, controls, screenshot`, async ({ page, context }, info) => {
     await setup(context, page, role);
-    await page.goto("/admin");
+    await page.goto("/admin?home=a1");
     await expect(page.getByTestId("admin-sales-visit")).toContainText("2");
     await expect(page.getByTestId("admin-sales-visit-delta")).toHaveText("▲ 1 more");
     await expect(page.getByTestId("admin-sales-booked-delta")).toHaveText("▲ 1 more");
@@ -97,7 +97,7 @@ test("zero is neutral: grey numbers, 'same as yesterday'; a missing switch reads
   state.junkNotes = [];
   state.guardEvents = [];
   delete (state.settings as Record<string, unknown>).employee_home_mode;
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   for (const id of ["admin-sales-visit", "admin-sales-revisit", "admin-sales-booked", "admin-sales-bookings", "admin-sales-month", "admin-engine-junk"]) {
     await expect(page.getByTestId(id)).toHaveAttribute("data-tone", "zero");
     await expect(page.getByTestId(`${id}-delta`)).toHaveText("same as yesterday");
@@ -109,7 +109,7 @@ test("zero is neutral: grey numbers, 'same as yesterday'; a missing switch reads
 test("one card fails: Visits and bookings says so + Retry; System controls still shows", async ({ page, context }) => {
   await setup(context, page);
   state.fail.add("site_visits");
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-retry-sales")).toHaveText("Couldn't load visits and bookings. Tap to try again.");
   await expect(page.getByTestId("admin-control-auto_junk_enabled")).toBeVisible();
   await expect.poll(() => state.anomalies.some((a) => a.message.startsWith("admin-home:sales:"))).toBe(true);
@@ -120,7 +120,7 @@ test("one card fails: Visits and bookings says so + Retry; System controls still
 
 test("System controls is display only: no buttons, inputs or switches", async ({ page, context }) => {
   await setup(context, page);
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-control-auto_junk_enabled")).toBeVisible();
   const card = page.getByTestId("admin-controls");
   await expect(card.locator("button, input, select, [role=switch]")).toHaveCount(0);
@@ -128,7 +128,7 @@ test("System controls is display only: no buttons, inputs or switches", async ({
 
 test("axe: colour contrast and target size with the A4 cards", async ({ page, context }) => {
   await setup(context, page);
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-sales-visit-delta")).toBeVisible();
   await expect(page.getByTestId("admin-control-auto_junk_enabled")).toBeVisible();
   await expect(page.getByTestId("admin-engine-junk")).toBeVisible();

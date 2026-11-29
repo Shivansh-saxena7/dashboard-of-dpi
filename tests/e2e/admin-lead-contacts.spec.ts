@@ -122,7 +122,7 @@ test("Admin Home: the contact lookup is never asked", async ({ page, context }) 
   state.employee.role = "admin";
   state.employee.department = null;
   state.settings.admin_home_mode = "on";
-  await page.goto("/admin");
+  await page.goto("/admin?home=a1");
   await expect(page.getByTestId("admin-engine")).toBeVisible();
   await page.waitForTimeout(2000);
   expect(state.contactCalls.length).toBe(0);
