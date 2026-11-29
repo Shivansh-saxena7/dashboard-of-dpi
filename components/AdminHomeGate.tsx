@@ -8,7 +8,8 @@ import AdminHomeV3 from "@/components/AdminHomeV3";
 import { ADMIN_HOME_VARIANT_KEY, adminHomeVariantFromUrl } from "@/lib/adminHomeV3";
 
 export default function AdminHomeGate({ employeeId }: { employeeId: string }) {
-  const [variant, setVariant] = useState<"v3" | "a1">("v3");
+  // Decided once on the first effect (one frame), so the two Homes never mount one after the other.
+  const [variant, setVariant] = useState<"v3" | "a1" | null>(null);
   useEffect(() => {
     let remembered: string | null = null;
     try {
@@ -26,5 +27,6 @@ export default function AdminHomeGate({ employeeId }: { employeeId: string }) {
     }
     setVariant(v);
   }, []);
+  if (variant === null) return null;
   return variant === "a1" ? <AdminHomeA1 employeeId={employeeId} /> : <AdminHomeV3 employeeId={employeeId} />;
 }

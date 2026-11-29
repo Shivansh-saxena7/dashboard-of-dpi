@@ -1,12 +1,13 @@
 import fs from "fs";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { mockSupabase, type MockState } from "./mockSupabase";
+import { FAKE_SUPABASE, mockSupabase, type MockState } from "./mockSupabase";
 
-// Admin Home v3 (2026-11-29), "control room": hero (greeting, date, one line of today's numbers), Needs your action
-// (the existing rows, sticky on desktop), Team today (sortable, workload on tap), Lead engine today, Visits &
-// bookings, System, Quick links, Social dashboard (only when opened). Numbers from the existing hooks only; the test
-// checks they match. No polling. Fixed clock: Fri 20 Nov 2026, 14:00 IST (same fake data as admin-home-a5).
-// Desktop 1366x768 and 1920x1080, Pixel 7, iPhone 14.
+// Admin Home v3 round 2 (2026-11-29), premium control room: hero with 5 KPI tiles, Needs your action (priority
+// inbox), Team live board (filters, sort, expandable rows), Lead engine (segmented bar + extra tiles), Visits &
+// bookings, System, Quick links, Social (only when opened). Team numbers from get_admin_team_today (mocked here, fake
+// data); when it is missing or refused the board shows shift + workload and "—". Hero KPIs = sums of the board rows.
+// No polling. Fixed clock: Fri 20 Nov 2026, 14:00 IST (same fake data as admin-home-a5). Desktop 1366x768 / 1920x1080,
+// Pixel 7, iPhone 14.
 
 const SHOTS = "C:/work/reports/admin_home_v3";
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -61,7 +62,6 @@ async function setup(context: BrowserContext, page: Page, role: "admin" | "super
   state.visits = [{ created_at: iso(NOW - 50 * MIN), event_type: "VISIT" }];
 }
 
-
 function needsAction() {
   state.heartbeats[0].last_succeeded_at = iso(NOW - 35 * MIN); // sweep late: red
   state.anomalyRows = [{ source: "page:/leads", severity: "warning" }];
@@ -69,67 +69,112 @@ function needsAction() {
 }
 
 
+const json = (b: unknown, status = 200) => ({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(b) });
+const TEAM = {
+  me: "Fake Admin Person",
+  members: [
+    { employee_id: "e-on", calls: [12, 9], results: [9, 6], pending: 2 },
+    { employee_id: "e-late", calls: [3, 5], results: [1, 4], pending: 1 },
+    { employee_id: "e-leave", calls: [0, 0], results: [0, 0], pending: 0 }
+  ],
+  engine: { added: [14, 11], assigned: [20, 18], unowned: 3 },
+  to_verify: { visits: 1, bookings: 0 }
+};
+async function teamRpc(context: BrowserContext, mode: "ok" | "missing" | "refused") {
+  await context.route(`${FAKE_SUPABASE}/rest/v1/rpc/get_admin_team_today`, (route) =>
+    route.fulfill(mode === "ok" ? json(TEAM) : mode === "missing" ? json({ code: "PGRST202", message: "Could not find the function" }, 404) : json({ code: "42501", message: "not allowed" }, 403))
+  );
+}
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
-test("v3: control room, needs your action = the existing rows, team, engine, system, links; 44px; no purple; no polling", async ({ page, context }, info) => {
+test("v3 round 2: KPIs = board sums, priority inbox, team board filters + expand, engine, links; 44px; no purple; no polling", async ({ page, context }, info) => {
   await setup(context, page);
   needsAction();
+  await teamRpc(context, "ok");
   const reads: string[] = [];
   page.on("request", (r) => r.url().includes("fake-supabase.test/rest/") && reads.push(r.url()));
   await page.goto("/admin");
   const home = page.getByTestId("admin-home-v3");
-  await expect(home.getByTestId("admin3-action-list")).toBeVisible();
-  await expect(home.getByTestId("admin3-hero")).toContainText(/Good (morning|afternoon|evening)/);
-  await expect(home.getByTestId("admin3-hero-line")).toHaveText(/^\d+ on shift · \d+ calls? · \d+ results? saved today$/);
-  // one list, worst first; the badge = the rows shown
-  const n = await home.locator('[data-testid^="admin3-action-"][data-severity]').count();
-  expect(n).toBeGreaterThan(0);
-  await expect(home.getByTestId("admin3-action-count")).toHaveText(String(n));
-  await expect(home.locator('[data-testid^="admin3-action-"][data-severity]').first()).toHaveAttribute("data-severity", "critical");
-  // team: the summary counts the same rows the list shows
-  const members = await home.locator('[data-testid^="admin3-member-"]:not([data-testid="admin3-member-state"]):not([data-testid="admin3-member-workload"])').count();
-  await expect(home.getByTestId("admin3-team-summary")).toContainText(`/${members} on shift`);
-  await home.getByTestId("admin3-show-workload").click();
-  await expect(home.getByTestId("admin3-member-workload").first()).toBeVisible();
-  await home.getByTestId("admin3-sort").selectOption("name");
-  // engine + system + sales
-  await expect(home.getByTestId("admin3-recycled")).toContainText("Recycled today");
-  await expect(home.getByTestId("admin3-system-status")).toBeVisible();
-  await expect(home.getByTestId("admin3-sales")).toContainText("Visits today");
+  await expect(home.getByTestId("admin3-greeting")).toHaveText(/^Good (morning|afternoon|evening), Fake$/);
+  // KPIs: calls / results / pending are the sums of the board rows (team members only)
+  await expect(home.getByTestId("admin3-kpi-calls-value").locator("[data-value]")).toHaveAttribute("data-value", "15");
+  await expect(home.getByTestId("admin3-kpi-results-value").locator("[data-value]")).toHaveAttribute("data-value", "10");
+  await expect(home.getByTestId("admin3-kpi-pending-value").locator("[data-value]")).toHaveAttribute("data-value", "3");
+  await expect(home.getByTestId("admin3-kpi-calls")).toContainText("vs yesterday");
+  // priority inbox: worst first, badge = rows
+  const actions = home.locator('[data-testid^="admin3-action-"][data-severity]');
+  await expect(actions.first()).toHaveAttribute("data-severity", "critical");
+  await expect(home.getByTestId("admin3-action-count")).toHaveText(String(await actions.count()));
+  // team board: numbers per row, attention first, filters, expand
+  const rowOn = home.getByTestId("admin3-row-e-on");
+  await expect(rowOn.getByTestId("admin3-row-numbers")).toContainText("12 calls");
+  await expect(rowOn.getByTestId("admin3-row-numbers")).toContainText("2 pending");
+  const rows = home.locator('[data-testid^="admin3-row-e-"][data-attention]');
+  const flags = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-attention")));
+  expect(flags.indexOf("0") === -1 || flags.lastIndexOf("1") < flags.indexOf("0")).toBe(true); // attention rows first
+  for (const [f, n] of [["on_shift", 1], ["late", 1], ["on_leave", 1], ["all", 3]] as const) {
+    await home.getByTestId(`admin3-filter-${f}`).click();
+    await expect(rows).toHaveCount(n);
+  }
+  await home.getByTestId("admin3-row-toggle-e-on").click();
+  await expect(home.getByTestId("admin3-row-detail-e-on")).toContainText("Open leads");
+  // engine extras from the same call
+  await expect(home.getByTestId("admin3-engine-extra")).toContainText("Added today");
+  await expect(home.getByTestId("admin3-to-verify")).toContainText("To verify: 1 visit · 0 bookings");
   for (const id of ["leads", "positive-junk", "performance-report", "employees", "notifications"]) await expect(home.getByTestId(`admin3-link-${id}`)).toBeVisible();
-  for (const a of await home.locator("a, button, select").all()) if (await a.isVisible()) expect((await a.boundingBox())!.height, await a.textContent() ?? "").toBeGreaterThanOrEqual(44);
+  for (const a of await home.locator("a, button, select").all()) if (await a.isVisible()) expect((await a.boundingBox())!.height, (await a.textContent()) ?? "").toBeGreaterThanOrEqual(44);
   expect(await noSideScroll(page)).toBe(true);
   expect(await home.evaluate((el) => /purple|violet|fuchsia/.test(el.innerHTML))).toBe(false);
-  // no polling: nothing new is read while the page sits
+  // no polling
+  await page.waitForTimeout(1500);
   const before = reads.length;
   await page.waitForTimeout(4000);
   expect(reads.length).toBe(before);
-  // social dashboard only when opened
   await expect(page.locator("#admin3-social")).toHaveCount(0);
+  await home.getByTestId("admin3-row-toggle-e-on").click();
   if (info.project.name === "desktop-chromium") {
     for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
       await page.setViewportSize({ width: w, height: h });
-      await page.waitForTimeout(400);
+      await page.waitForTimeout(500);
       for (const id of ["admin3-hero", "admin3-action", "admin3-team"]) expect((await home.getByTestId(id).boundingBox())!.y, `${id} ${w}x${h}`).toBeLessThan(h);
       const act = (await home.getByTestId("admin3-action").boundingBox())!;
       const team = (await home.getByTestId("admin3-team").boundingBox())!;
       expect(team.x).toBeGreaterThan(act.x + act.width - 1);
+      expect(Math.abs(team.height - act.height)).toBeLessThan(4); // equal-height cards in a row
       expect(await noSideScroll(page)).toBe(true);
-      await page.screenshot({ path: `${SHOTS}/new-${w}x${h}.png` });
+      await page.screenshot({ path: `${SHOTS}/r2-${w}x${h}.png` });
+      await page.screenshot({ path: `${SHOTS}/r2-${w}x${h}-full.png`, fullPage: true });
     }
   } else {
-    await page.screenshot({ path: `${SHOTS}/new-${info.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: `${SHOTS}/r2-${info.project.name}.png`, fullPage: true });
   }
 });
 
+for (const mode of ["missing", "refused"] as const) {
+  test(`v3 round 2: team numbers ${mode} -> shift + workload with "—", nothing breaks`, async ({ page, context }) => {
+    await setup(context, page);
+    await teamRpc(context, mode);
+    await page.goto("/admin");
+    const home = page.getByTestId("admin-home-v3");
+    await expect(home.getByTestId("admin3-numbers-off")).toBeVisible();
+    await expect(home.getByTestId("admin3-kpi-pending-value")).toHaveText("—");
+    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-numbers")).toContainText("— calls");
+    await expect(home.getByTestId("admin3-row-e-on").getByTestId("admin3-row-state")).toBeVisible();
+    await expect(home.getByTestId("admin3-greeting")).toHaveText(/^Good (morning|afternoon|evening)$/);
+    await expect(home.getByTestId("admin3-engine-extra")).toHaveCount(0);
+  });
+}
+
 test("v3: all clear when nothing needs the admin", async ({ page, context }) => {
   await setup(context, page);
+  await teamRpc(context, "ok");
   await page.goto("/admin");
   await expect(page.getByTestId("admin3-all-clear")).toContainText("All clear");
 });
 
 test("v3: a failed card shows a friendly Retry, the rest still shows", async ({ page, context }) => {
   await setup(context, page);
+  await teamRpc(context, "ok");
   state.fail.add("rpc/get_admin_guard_event_counts");
   await page.goto("/admin");
   await expect(page.getByTestId("admin3-engine-retry")).toBeVisible();
@@ -139,7 +184,7 @@ test("v3: a failed card shows a friendly Retry, the rest still shows", async ({ 
   await expect(page.getByTestId("admin3-recycled")).toBeVisible();
 });
 
-test("v3: flag off -> the old dashboard (no v3); preview ?home=a1 -> the previous Admin Home", async ({ page, context }, info) => {
+test("v3: flag off -> the old dashboard (no v3)", async ({ page, context }) => {
   await setup(context, page);
   state.settings.admin_home_mode = "off";
   await page.goto("/admin");
