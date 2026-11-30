@@ -529,13 +529,13 @@ export default function TeamPage() {
   }
 
   if (!authChecked) {
-    return <div className="min-h-screen bg-white" />;
+    return <div className="min-h-screen bg-transparent" />;
   }
 
   const selectedMember = members.find((m) => m.id === selectedMemberId) || null;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-white via-blue-50 to-blue-100">
+    <main className="min-h-screen bg-transparent">
       <Header />
       {employee?.id && <StartShiftCard employeeId={employee.id} compact />}
       <EmployeeTabBar role={employee?.role} department={employee?.department} />

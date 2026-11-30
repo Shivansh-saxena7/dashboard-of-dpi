@@ -126,7 +126,7 @@ getLoggedInEmployee();
 
 if(!authChecked){
   return (
-    <div className="min-h-screen bg-white" />
+    <div className="min-h-screen bg-transparent" />
   );
 }
 
@@ -134,10 +134,7 @@ return(
 
 <main className="
 min-h-screen
-bg-gradient-to-br
-from-white
-via-blue-50
-to-blue-100
+bg-transparent
 ">
 
 <Header />

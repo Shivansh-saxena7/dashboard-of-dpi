@@ -173,7 +173,7 @@ export default function CoordinatorLayout({
 
   return (
     <SessionGuard>
-      <div className="min-h-screen bg-[#f4f8fc] flex">
+      <div className="min-h-screen bg-transparent flex">
 
         {menuOpen && (
           <div

@@ -90,11 +90,11 @@ export default function DocumentsPage() {
   }, []);
 
   if (!authChecked) {
-    return <div className="min-h-screen bg-white" />;
+    return <div className="min-h-screen bg-transparent" />;
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-white via-blue-50 to-blue-100">
+    <main className="min-h-screen bg-transparent">
       <Header />
       <EmployeeTabBar role={employee?.role} department={employee?.department} />
 

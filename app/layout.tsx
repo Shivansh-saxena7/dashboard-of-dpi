@@ -1,3 +1,4 @@
+import AppBackdrop from "@/components/AppBackdrop";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -84,6 +85,7 @@ export default function RootLayout({
   >
   <body className="min-h-full flex flex-col overflow-x-hidden" style={{ colorScheme: "light" }}>
 
+      <AppBackdrop />
       {children}
       <SessionExpiredGate />
 

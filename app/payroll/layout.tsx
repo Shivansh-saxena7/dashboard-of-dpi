@@ -94,7 +94,7 @@ export default function PayrollLayout({ children }: { children: React.ReactNode 
 
   return (
     <SessionGuard>
-      <div className="min-h-screen bg-[#f4f8fc] flex">
+      <div className="min-h-screen bg-transparent flex">
         {menuOpen && (
           <div onClick={() => setMenuOpen(false)} className="fixed inset-0 bg-black/40 z-40 lg:hidden" />
         )}

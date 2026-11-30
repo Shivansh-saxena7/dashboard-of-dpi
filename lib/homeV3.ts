@@ -15,8 +15,12 @@ export function greeting(now: number = Date.now()): "Good morning" | "Good after
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
+// The first real name: a leading honorific (Mr. / Mrs. / Ms. / Miss / Dr. / Shri / Smt.) is skipped, so a greeting is
+// never just "Mr.". A name that is only an honorific gives "".
+const HONORIFIC = /^(mr|mrs|ms|miss|mx|dr|shri|smt|sri)\.?$/i;
 export function firstName(name: string | null | undefined): string {
-  return (name ?? "").trim().split(/\s+/)[0] ?? "";
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  return parts.find((p) => !HONORIFIC.test(p)) ?? "";
 }
 
 // Placeholder "Message of the day" lines (a light real-estate smile), one per IST day, no repeat for 36 days. The strip

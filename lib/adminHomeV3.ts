@@ -2,7 +2,7 @@
 // hooks (useAdminHome, useAdminToday, useAdminEngine, useAdminSales); these functions only pick, sort and word them.
 import { needsActionRows, TEAM_STATE_VIEW, type ActionRow, type NeedsActionInput, type TeamMember } from "./adminHome.ts";
 
-export { greeting } from "./homeV3.ts";
+export { greeting, firstName } from "./homeV3.ts";
 
 // One list for "Needs your action": the existing rows (worst first), nothing added or counted twice.
 export function actionQueue(input: NeedsActionInput): ActionRow[] {

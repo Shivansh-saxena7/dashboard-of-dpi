@@ -24,7 +24,7 @@ import { useAdminSales } from "@/lib/useAdminSales";
 import { useAdminTeamToday } from "@/lib/useAdminTeamToday";
 import { istHeaderDate, istTime, minutesText, type Severity } from "@/lib/adminHome";
 import { GOLD, HAIRLINE, INK, MUTED, TEXT2 } from "@/lib/leadCardLook";
-import { actionQueue, boardRows, filterCounts, greeting, initials, kpis, type BoardFilter, type BoardSort, type Kpi } from "@/lib/adminHomeV3";
+import { actionQueue, boardRows, filterCounts, firstName, greeting, initials, kpis, type BoardFilter, type BoardSort, type Kpi } from "@/lib/adminHomeV3";
 
 // ---- design tokens (existing palette only) ----
 type Tint = "gold" | "champagne" | "green" | "amber" | "red";
@@ -118,7 +118,8 @@ function FeatureCard({ id, tint, icon, title, right, children, testId, className
 }) {
   return (
     <section aria-labelledby={id} data-testid={testId} data-tint={tint}
-      className={`flex flex-col overflow-hidden rounded-[20px] bg-gradient-to-b from-white to-[#FFFDF8] ${SHADOW} ${SHADOW_HOVER} ${LIFT} ${className}`}
+      // Big cards only deepen their shadow on hover (no lift): a moving card under the pointer makes its own buttons jump.
+      className={`flex flex-col overflow-hidden rounded-[20px] bg-gradient-to-b from-white to-[#FFFDF8] transition-shadow duration-200 ${SHADOW} ${SHADOW_HOVER} ${className}`}
       style={{ boxShadow: undefined, outline: `1px solid ${T[tint].ring}`, outlineOffset: -1 }}>
       <div className={`flex min-h-14 items-center justify-between gap-2 bg-gradient-to-r px-5 py-2 ${T[tint].band}`} style={{ borderBottom: `1px solid ${T[tint].ring}` }}>
         <h2 id={id} className="flex items-center gap-2.5 text-[17px] font-bold" style={{ color: INK }}><RoundChip tint={tint} size={36}>{icon}</RoundChip>{title}</h2>
@@ -239,7 +240,9 @@ export default function AdminHomeV3({ employeeId = null }: { employeeId?: string
   const counts = filterCounts(members);
   // A tile without data is hidden (never a wrong 0); while its source is still loading it shows a shimmer.
   const kpiList = kpis(members, today.workload.data, numbers).filter(
-    (k) => k.value !== null || (k.key === "on_shift" ? true : k.key === "late" ? !today.workload.error : teamNumbers.state !== "off")
+    // Overdue leads shows only once its count is in (the workload read starts by itself after the first paint), so it
+    // can never sit on a loading blob.
+    (k) => k.value !== null || (k.key === "on_shift" ? true : k.key === "late" ? false : teamNumbers.state !== "off")
   );
   const e = engine.engine.data;
   const hb = home.system.data?.heartbeats ?? [];
@@ -271,7 +274,7 @@ export default function AdminHomeV3({ employeeId = null }: { employeeId?: string
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9c7a1f]">{istHeaderDate(now)}</p>
               <h1 className="mt-1 text-[28px] font-bold leading-tight sm:text-[32px]" style={{ color: INK }} data-testid="admin3-greeting">
-                {greeting(now)}{me ? `, ${me.trim().split(/\s+/)[0]}` : ""}
+                {greeting(now)}{firstName(me) ? `, ${firstName(me)}` : ""}
               </h1>
               <p className="mt-1 text-[14px]" style={{ color: TEXT2 }}>Here is your team and system at a glance.</p>
             </div>
