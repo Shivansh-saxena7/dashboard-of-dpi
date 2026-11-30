@@ -128,11 +128,13 @@ async function minContrast(page: Page): Promise<{ min: number; worst: string }> 
     };
     let min = 21;
     let worst = "";
-    for (const el of Array.from(document.querySelectorAll("h1, h2, h3, p, span, a, button, label")).slice(0, 600)) {
-      if (el.closest("[data-testid=app-backdrop]") || el.children.length > 0) continue;
+    // Every element that holds its own words (its direct text nodes), so a line with a nested span is measured too.
+    const ownText = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent ?? "").join("");
+    for (const el of Array.from(document.body.querySelectorAll("*")).filter((e) => /[A-Za-z0-9]/.test(ownText(e))).slice(0, 1500)) {
+      if (el.closest("[data-testid=app-backdrop]") || ["SCRIPT", "STYLE", "NOSCRIPT", "TITLE"].includes(el.tagName)) continue;
       const r = (el as HTMLElement).getBoundingClientRect();
       // words only (a lone "|" / "·" separator is decoration, not text to read)
-      if (!r.width || !r.height || !/[A-Za-z0-9]/.test((el as HTMLElement).innerText ?? "") || el.closest("[aria-hidden=true]")) continue;
+      if (!r.width || !r.height || el.closest("[aria-hidden=true]")) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === "hidden" || Number(cs.opacity) < 0.5) continue;
       const fg = parse(cs.color);
@@ -165,7 +167,7 @@ async function shots(page: Page, name: string, project: string) {
     await backdropChecks(page);
     const { min: c, worst } = await minContrast(page);
     console.log(`CONTRAST ${TAGNAME} ${name} ${w}x${h} ${c} | ${worst}`);
-    if (!OLD) expect(c, `${name} ${w}x${h} lowest text contrast: ${worst}`).toBeGreaterThanOrEqual(3);
+    if (!OLD) expect(c, `${name} ${w}x${h} lowest text contrast: ${worst}`).toBeGreaterThanOrEqual(4.5);
     await page.screenshot({ path: `${BSHOTS}/${TAGNAME}-${name}-${w}x${h}.png` });
   }
 }
