@@ -75,11 +75,11 @@ export default function EmployeeWhatsAppNumbers({ employees }: { employees: Emp[
               <ul className="divide-y divide-[#e8edf3]">
                 {list.map((e) => (
                   <li key={e.id} className="flex flex-wrap items-center gap-2 py-2.5" data-testid={`wa-num-row-${e.id}`}>
-                    <span className="min-w-[8rem] flex-1 text-[14.5px] font-semibold" style={{ color: INK }}>{e.name}</span>
+                    <span className="min-w-0 basis-full break-words text-[14.5px] font-semibold sm:min-w-[8rem] sm:flex-1 sm:basis-auto" style={{ color: INK }}>{e.name}</span>
                     <span className="flex h-11 items-center rounded-xl bg-[#FBF9F4] px-3 text-[14px] font-semibold" style={{ color: TEXT2, boxShadow: "inset 0 0 0 1px #e6d9bb" }}>+91</span>
                     <input inputMode="numeric" autoComplete="off" aria-label={`WhatsApp number for ${e.name ?? "employee"}`} value={shown(e.id)} data-testid={`wa-num-input-${e.id}`}
                       onChange={(ev) => { setDrafts((p) => ({ ...p, [e.id]: ev.target.value })); setSaved((p) => ({ ...p, [e.id]: false })); }}
-                      placeholder="10-digit number" className="h-11 w-40 rounded-xl bg-white px-3 text-[15px] tabular-nums outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                      placeholder="10-digit number" className="h-11 min-w-0 flex-1 rounded-xl sm:w-40 sm:flex-none bg-white px-3 text-[15px] tabular-nums outline-none focus:ring-2 focus:ring-[#D4AF37]"
                       style={{ color: INK, boxShadow: `inset 0 0 0 1px ${errors[e.id] ? "#b42318" : "#e6d9bb"}` }} />
                     <button type="button" onClick={() => saveSome([e.id])} disabled={busy || drafts[e.id] === undefined} data-testid={`wa-num-save-${e.id}`}
                       className={`inline-flex h-11 items-center rounded-xl px-4 text-[14px] font-bold disabled:opacity-50 ${GREEN_BUTTON}`}>{saved[e.id] ? "Saved ✓" : "Save"}</button>

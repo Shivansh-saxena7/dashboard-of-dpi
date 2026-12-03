@@ -133,9 +133,11 @@ test("WhatsApp: row buttons, preview with name + number + editable message, wa.m
   await expect(sheet.getByTestId("wa-name")).toHaveText("Fake Alpha Person");
   await expect(sheet.getByTestId("wa-number")).toHaveText("+91 98765 43210");
   const text = await sheet.getByTestId("wa-text").inputValue();
-  expect(text).toContain("Hi Fake,");
-  expect(text).toContain("1 new lead assigned to you");
-  expect(text).toContain(`https://dashboard.divyapadma.com/leads?openLead=${LEAD}`);
+  const lines = text.split("\n");
+  expect(lines.slice(0, 5)).toEqual(["🏡 *Divya Padma Infosystem LLP*", "━━━━━━━━━━━━━━━━━━", "Good afternoon, Fake 👋", "Your pending work as of *2:00 PM*", ""]);
+  expect(lines.slice(5, 8)).toEqual(["🆕 *1 new lead*", "Please call this lead", `👉 https://dashboard.divyapadma.com/leads?openLead=${LEAD}`]);
+  expect(lines.slice(-2)).toEqual(["━━━━━━━━━━━━━━━━━━", "Thank you, DPI CRM 🙏"]);
+  expect(lines.filter((l) => !l.startsWith("👉 ")).join("\n")).not.toMatch(/today/i);
   expect(text).not.toMatch(/Fake Lead|9000\d{6}/); // never a customer's name or number
   await sheet.getByTestId("wa-text").fill(text + "\nThanks");
   const href = await sheet.getByTestId("wa-open").getAttribute("href");
@@ -152,8 +154,7 @@ test("WhatsApp: row buttons, preview with name + number + editable message, wa.m
   // called-no-result: two of them today -> count 2, list link
   await page.getByTestId("wa-btn-102").click();
   const t2 = await page.getByTestId("wa-text").inputValue();
-  expect(t2).toContain("2 calls have no result saved");
-  expect(t2).toContain("https://dashboard.divyapadma.com/leads?filter=pending-result");
+  expect(t2).toContain("📞 *2 calls need a result*\nPlease save the result\n👉 https://dashboard.divyapadma.com/leads?filter=pending-result\n");
   await page.getByTestId("wa-sheet").getByRole("button", { name: "Close", exact: true }).click();
   expect(await noSide(page)).toBe(true);
   await page.screenshot({ path: `${WSHOTS}/list-${info.project.name}.png`, fullPage: true });
@@ -174,8 +175,7 @@ test("WhatsApp: no number -> Add number; a wrong number shows a clear error; a r
   await expect(sheet.getByTestId("wa-number")).toHaveText("+91 70000 11111");
   expect(sets).toEqual([{ p_items: [{ employee_id: E_B, number: "917000011111" }] }]);
   const t = await sheet.getByTestId("wa-text").inputValue();
-  expect(t).toContain("1 lead goes back to the pool tomorrow");
-  expect(t).toContain("https://dashboard.divyapadma.com/leads?filter=recycling-tomorrow");
+  expect(t).toContain("♻️ *1 lead recycles tomorrow*\nPlease work it before it goes back to the pool\n👉 https://dashboard.divyapadma.com/leads?filter=recycling-tomorrow");
 });
 
 test("WhatsApp: Send all = one combined message per employee; queue moves with Next", async ({ page, context }, info) => {
@@ -186,10 +186,14 @@ test("WhatsApp: Send all = one combined message per employee; queue moves with N
   const sheet = page.getByTestId("wa-sheet");
   await expect(sheet.getByTestId("wa-name")).toHaveText("Fake Alpha Person");
   const t = await sheet.getByTestId("wa-text").inputValue();
-  expect(t).toContain("today's updates:");
-  expect(t).toContain("2 calls have no result saved");
-  expect(t).toContain("1 new lead assigned to you");
-  expect(t.indexOf("no result")).toBeLessThan(t.indexOf("new lead")); // worst first
+  expect(t.split("Divya Padma Infosystem LLP").length).toBe(2); // heading once
+  expect(t.split("Thank you, DPI CRM 🙏").length).toBe(2); // sign-off once
+  expect(t).toContain("📞 *2 calls need a result*");
+  expect(t).toContain("🆕 *1 new lead*");
+  expect(t.indexOf("calls need a result")).toBeLessThan(t.indexOf("new lead")); // most urgent first
+  expect(t).not.toContain("data record"); // count 0 -> no block
+  expect(t.split("\n").filter((l) => !l.startsWith("👉 ")).join("\n")).not.toMatch(/today/i);
+  expect(t).not.toMatch(/Fake Lead|9000\d{6}/);
   await page.screenshot({ path: `${WSHOTS}/combined-${info.project.name}.png` });
   await sheet.getByTestId("wa-next").click();
   await expect(sheet.getByTestId("wa-name")).toHaveText("Fake Beta Person");
@@ -236,4 +240,62 @@ test("role check: a non-admin never sees the WhatsApp tools", async ({ page, con
   await page.waitForTimeout(2500);
   await expect(page.getByTestId("wa-bar")).toHaveCount(0);
   await expect(page.getByTestId("wa-btn-101")).toHaveCount(0);
+});
+
+test("layout: employee chips wrap (no side scroll, no cut names), Start queue full width on phones; 44px", async ({ page, context }, info) => {
+  await setup(context, page);
+  await waMocks(context, "ok");
+  const many = Array.from({ length: 9 }, (_, i) => ({ id: 500 + i, employee_id: `44444444-4444-4444-8444-44444444440${i}`, employee_name: i % 3 === 0 ? `Fake Very Long Employee Name Number ${i} For Wrapping Checks` : `Fake Person ${i}`, type: "CALL_OUTCOME_MISSING", title: "Result missing", message: "Save the result", created_at: at(5 + i), is_read: false, related_lead_id: null }));
+  await context.route(`${FAKE_SUPABASE}/rest/v1/notification*`, (route) =>
+    route.request().method() === "HEAD"
+      ? route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-range": `0-0/${many.length}` }, body: "" })
+      : route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "content-range": `0-${many.length - 1}/${many.length}` }, body: JSON.stringify(many) })
+  );
+  await page.goto("/admin/notifications");
+  await expect(page.getByTestId("wa-chips")).toBeVisible();
+  const sizes = info.project.name === "desktop-chromium" ? [[1366, 768], [820, 1180]] : [[375, 667]];
+  for (const [w, h] of sizes) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(400);
+    const m = await page.evaluate(() => {
+      const ul = document.querySelector('[data-testid="wa-chips"]') as HTMLElement;
+      const chips = Array.from(ul.querySelectorAll("button")) as HTMLElement[];
+      const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1;
+      const names = Array.from(document.querySelectorAll('[data-testid^="wa-row-"], [data-testid="wa-bar"] h2')) as HTMLElement[];
+      return { ulCut: cut(ul), chipCut: chips.filter(cut).length, rows: new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top))).size, minH: Math.min(...chips.map((c) => c.getBoundingClientRect().height)), page: document.documentElement.scrollWidth > window.innerWidth + 1, other: names.filter(cut).length };
+    });
+    expect(m, `${w}x${h}`).toMatchObject({ ulCut: false, chipCut: 0, page: false, other: 0 });
+    expect(m.rows, "chips use more than one line").toBeGreaterThan(1);
+    expect(m.minH).toBeGreaterThanOrEqual(44);
+    const q = (await page.getByTestId("wa-queue-start").boundingBox())!, bar = (await page.getByTestId("wa-bar").boundingBox())!;
+    if (w < 640) expect(q.width).toBeGreaterThan(bar.width - 60); // full width on phones
+    else expect(q.x + q.width).toBeGreaterThan(bar.x + bar.width - 40); // right side on desktop
+    await page.screenshot({ path: `${WSHOTS}/chips-${info.project.name}-${w}x${h}.png` });
+  }
+  await page.getByTestId("wa-all-44444444-4444-4444-8444-444444444400").click();
+  await page.screenshot({ path: `${WSHOTS}/message-${info.project.name}.png` });
+});
+
+test("layout: Employees page WhatsApp numbers card - no cut names or buttons at 375 / 1366", async ({ page, context }, info) => {
+  await setup(context, page);
+  state.staff = [
+    { id: E_A, name: "Fake Very Long Employee Name For Wrapping Checks On Small Phones", is_active: true, role: "employee", department: "sales", created_at: "2026-09-01T05:00:00Z" },
+    { id: E_B, name: "Fake Beta Person", is_active: true, role: "employee", department: "sales", created_at: "2026-09-01T05:00:00Z" }
+  ] as never;
+  await waMocks(context, "ok");
+  await page.goto("/admin/employees");
+  await page.getByTestId("wa-numbers-toggle").click();
+  await expect(page.getByTestId(`wa-num-input-${E_A}`)).toBeVisible();
+  for (const [w, h] of info.project.name === "desktop-chromium" ? [[1366, 768]] : [[375, 667]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(300);
+    const m = await page.evaluate(() => {
+      const card = document.querySelector('[data-testid="wa-numbers"]') as HTMLElement;
+      const els = Array.from(card.querySelectorAll("li, li span, li button")) as HTMLElement[];
+      return { cut: els.filter((e) => e.scrollWidth > e.clientWidth + 1).length, page: document.documentElement.scrollWidth > window.innerWidth + 1, minBtn: Math.min(...(Array.from(card.querySelectorAll("button, input")) as HTMLElement[]).map((b) => b.getBoundingClientRect().height)) };
+    });
+    expect(m, `${w}x${h}`).toMatchObject({ cut: 0, page: false });
+    expect(m.minBtn).toBeGreaterThanOrEqual(44);
+    await page.screenshot({ path: `${WSHOTS}/numbers-${info.project.name}-${w}x${h}.png` });
+  }
 });

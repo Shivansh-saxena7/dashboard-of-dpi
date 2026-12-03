@@ -58,7 +58,7 @@ export function useNotificationWhatsApp(notifications: WaNotification[]): { rowA
   const openAll = (i: number) => {
     const p = people[i];
     if (!p || !day) return;
-    setSheet({ employeeId: p.id, employeeName: p.name, message: combinedMessage(p.name, employeeGroups(p.id, notifications, day)), key: `all:${p.id}:${day}`, queue: i });
+    setSheet({ employeeId: p.id, employeeName: p.name, message: combinedMessage(p.name, employeeGroups(p.id, notifications, day), Date.now()), key: `all:${p.id}:${day}`, queue: i });
   };
 
   const rowActions = (item: WaNotification) => {
@@ -72,8 +72,11 @@ export function useNotificationWhatsApp(notifications: WaNotification[]): { rowA
           className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-[14px] font-semibold" style={{ color: INK, boxShadow: "inset 0 0 0 1px #e6d9bb" }}>
           <ArrowUpRight size={16} aria-hidden /> Open
         </button>
-        <button type="button" disabled={wa.state !== "ok"} data-testid={`wa-btn-${item.id}`} data-has-number={has ? "1" : "0"}
-          onClick={() => setSheet({ employeeId: item.employee_id!, employeeName: item.employee_name ?? "Employee", message: messageFor(item.employee_name, kindOf(item.type), rowCount(item, notifications), lead), key })}
+        <button type="button" disabled={wa.state !== "ok" || rowCount(item, notifications) === 0} data-testid={`wa-btn-${item.id}`} data-has-number={has ? "1" : "0"}
+          onClick={() => {
+            const message = messageFor(item.employee_name, kindOf(item.type), rowCount(item, notifications), lead, Date.now());
+            if (message) setSheet({ employeeId: item.employee_id!, employeeName: item.employee_name ?? "Employee", message, key });
+          }}
           title={wa.state === "off" ? "WhatsApp numbers are not set up yet" : undefined}
           className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-[14px] font-bold disabled:cursor-not-allowed disabled:opacity-60 ${has ? GREEN_BUTTON : "bg-white"}`}
           style={has ? undefined : { color: "#166534", boxShadow: "inset 0 0 0 1px #c9ecd8" }}>
@@ -87,23 +90,24 @@ export function useNotificationWhatsApp(notifications: WaNotification[]): { rowA
   const bar =
     people.length === 0 ? null : (
       <section className="mb-4 rounded-[20px] bg-gradient-to-b from-[#FFFDF8] to-white p-4 sm:p-5" style={{ outline: "1px solid #e6d9bb", outlineOffset: -1 }} data-testid="wa-bar">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="flex items-center gap-2 text-[16px] font-bold" style={{ color: INK }}><MessageCircle size={18} className="text-[#16a34a]" aria-hidden /> WhatsApp by employee</h2>
           <button type="button" onClick={() => openAll(0)} disabled={wa.state !== "ok"} data-testid="wa-queue-start"
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-[14px] font-bold disabled:opacity-60 ${GREEN_BUTTON}`}>
+            className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-[14px] font-bold disabled:opacity-60 sm:w-auto ${GREEN_BUTTON}`}>
             <Send size={16} aria-hidden /> Start queue ({people.length})
           </button>
         </div>
         {wa.state === "off" && <p className="mt-2 text-[13px] font-semibold text-[#92400e]" data-testid="wa-bar-off">WhatsApp numbers are not set up yet.</p>}
-        <ul className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        <ul className="mt-3 flex flex-wrap gap-2.5" data-testid="wa-chips">
           {people.map((p, i) => {
             const k = `all:${p.id}:${day}`;
             return (
-              <li key={p.id} className="shrink-0">
+              <li key={p.id} className="min-w-0 max-w-full">
                 <button type="button" onClick={() => openAll(i)} disabled={wa.state !== "ok"} data-testid={`wa-all-${p.id}`}
-                  className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3.5 text-[13.5px] font-semibold disabled:opacity-60" style={{ color: TEXT2, boxShadow: "inset 0 0 0 1px #e6d9bb" }}>
+                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-[22px] bg-white px-3.5 py-1.5 text-left text-[13.5px] font-semibold leading-snug disabled:opacity-60" style={{ color: TEXT2, boxShadow: "inset 0 0 0 1px #e6d9bb" }}>
                   {opened[k] ? <Check size={15} className="text-[#16a34a]" aria-label="opened" /> : null}
-                  {p.name} <span className="tabular-nums" style={{ color: INK }}>{p.count}</span>
+                  <span className="min-w-0 break-words">{p.name}</span>
+                  <span className="shrink-0 rounded-full bg-[#F3ECDA] px-2 py-0.5 text-[12.5px] font-bold tabular-nums" style={{ color: INK }}>{p.count}</span>
                 </button>
               </li>
             );

@@ -40,11 +40,22 @@ check("EmployeeWhatsAppNumbers only on the admin employees page", JSON.stringify
 const w = require(path.join(root, "lib/whatsappNotify.ts"));
 const n = (x) => { const r = w.normalizeWhatsApp(x); return r.ok ? r.number : "ERR"; };
 check("number rules", n("9876543210") === "919876543210" && n("+91 98765 43210") === "919876543210" && n("09876543210") === "919876543210" && n("5876543210") === "ERR" && n("987654321") === "ERR" && n("") === "ERR");
-const m = w.messageFor("Mr. Fake Alpha", "no_result", 2, null);
-check("message: greeting without honorific, count, list link", m.startsWith("Hi Fake, 2 calls have no result saved.") && m.endsWith("https://dashboard.divyapadma.com/leads?filter=pending-result"));
-check("message: one lead opens that lead", w.messageFor("A", "assigned", 1, "abc").endsWith("/leads?openLead=abc") && w.messageFor("A", "assigned_data", 1, "abc").endsWith("/data?openLead=abc") && w.messageFor("A", "assigned", 3, "abc").endsWith("/leads?filter=new"));
-const c = w.combinedMessage("Fake", [{ kind: "assigned", count: 1, leadId: "x" }, { kind: "no_result", count: 2 }, { kind: "assigned", count: 2 }]);
-check("combined: worst first, kinds merged", c.indexOf("no result") < c.indexOf("3 new leads") && c.includes("/leads?filter=new"));
+// Branded format (2026-12-03 v2): company heading, 18-char divider, greeting by IST time, "as of" time, one block per
+// kind (emoji + bold heading with count, "Please ..." line, link alone on its own line), sign-off; never "today".
+const T1405 = Date.parse("2026-11-20T14:05:00+05:30"), T0930 = Date.parse("2026-11-20T09:30:00+05:30"), T2010 = Date.parse("2026-11-20T20:10:00+05:30");
+const m = w.messageFor("Mr. Fake Alpha", "no_result", 2, null, T1405);
+const L = m.split("\n");
+const words = (t) => t.split("\n").filter((l) => !l.startsWith("👉 ")).join("\n");
+check("message: heading, divider, greeting without honorific, as-of time", L[0] === "🏡 *Divya Padma Infosystem LLP*" && L[1] === "━".repeat(18) && L[1].length === 18 && L[2] === "Good afternoon, Fake 👋" && L[3] === "Your pending work as of *2:05 PM*" && L[4] === "");
+check("message: block = bold count heading, Please line, link alone", L[5] === "📞 *2 calls need a result*" && L[6] === "Please save the result" && L[7] === "👉 https://dashboard.divyapadma.com/leads?filter=pending-result");
+check("message: sign-off last, never 'today' in the words", L[L.length - 1] === "Thank you, DPI CRM 🙏" && L[L.length - 2] === "━".repeat(18) && !/today/i.test(words(m)));
+check("greeting by IST time", w.messageFor("A", "assigned", 1, "x", T0930).includes("\nGood morning, A 👋\n") && w.messageFor("A", "assigned", 1, "x", T2010).includes("\nGood evening, A 👋\n") && w.messageFor("A", "assigned", 1, "x", T0930).includes("as of *9:30 AM*"));
+check("message: one lead opens that lead, singular / plural", w.messageFor("A", "assigned", 1, "abc", T1405).includes("🆕 *1 new lead*\nPlease call this lead\n👉 https://dashboard.divyapadma.com/leads?openLead=abc") && w.messageFor("A", "assigned_data", 1, "abc", T1405).includes("👉 https://dashboard.divyapadma.com/data?openLead=abc") && w.messageFor("A", "assigned", 3, "abc", T1405).includes("🆕 *3 new leads*\nPlease call these leads\n👉 https://dashboard.divyapadma.com/leads?filter=new"));
+check("count 0 = no message", w.messageFor("A", "assigned", 0, null, T1405) === "" && w.combinedMessage("A", [{ kind: "assigned", count: 0 }], T1405) === "");
+const c = w.combinedMessage("Fake", [{ kind: "assigned", count: 1, leadId: "x" }, { kind: "no_result", count: 2 }, { kind: "assigned", count: 2 }, { kind: "assigned_data", count: 0 }], T1405);
+check("combined: heading and sign-off once, most urgent first, kinds merged, empty kinds dropped", c.split("Divya Padma Infosystem LLP").length === 2 && c.split("Thank you, DPI CRM").length === 2 && c.indexOf("calls need a result") < c.indexOf("3 new leads") && c.includes("/leads?filter=new") && !c.includes("data record") && !/today/i.test(words(c)));
+const everyKind = ["assigned", "assigned_data", "followups_due", "followups_late", "no_result", "recycle_tomorrow", "recycle_today", "snooze_today", "visits_today", "attention", "leave_approved", "leave_rejected", "general"];
+check("no kind's words say 'today'; every block has a Please line and a link line", everyKind.every((k) => { const b = w.blockFor(k, 2, null); return !/today/i.test(b.heading + b.please) && b.please.startsWith("Please") && b.link.startsWith("https://dashboard.divyapadma.com/"); }));
 check("types map", w.kindOf("RECYCLE_TOMORROW") === "recycle_tomorrow" && w.kindOf("PAUSE_EXPIRY_WARNING") === "snooze_today" && w.kindOf("SOMETHING_ELSE") === "general");
 
 // SQL draft.

@@ -1,6 +1,7 @@
 // WhatsApp from the Admin notification panel (2026-12-03): pure helpers, no database access.
 // - kindOf(type): which message a notification type gets.
-// - messageFor / combinedMessage: English text with counts and a deep link; never a customer name or number.
+// - messageFor / combinedMessage: the branded message (company heading, greeting + "as of" time, one block per kind
+//   with a count, sign-off); counts and links only, never a customer name or number; never says "today".
 // - linkFor: the employee's page on the production domain (an existing list filter, or the one lead when there is
 //   exactly one); filters are the ones the leads list already understands.
 // - normalizeWhatsApp: 10 digits starting 6-9 (a leading +91 / 91 / 0 is accepted) -> "91XXXXXXXXXX".
@@ -66,45 +67,66 @@ export function linkFor(kind: WaKind, count: number, leadId?: string | null): st
   return `${APP_ORIGIN}${LIST[kind] ?? "/"}`;
 }
 
-const s = (n: number, one: string, many: string) => (n === 1 ? one : many);
-// One line of text per kind (used alone, and as a line of the combined message).
-export function lineFor(kind: WaKind, n: number): string {
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+// One block per kind: emoji + bold heading with the count, a short "Please ..." line, then the link on its own line.
+// The message goes out several times a day, so no wording says "today".
+export type WaBlock = { emoji: string; heading: string; please: string; link: string };
+export function blockFor(kind: WaKind, n: number, leadId?: string | null): WaBlock {
+  const link = linkFor(kind, n, leadId);
+  const it = plural(n, "it", "them");
   switch (kind) {
-    case "assigned": return `${n} new ${s(n, "lead", "leads")} assigned to you. Please call ${s(n, "it", "them")} today.`;
-    case "assigned_data": return `${n} new data ${s(n, "record", "records")} assigned to you. Please call today.`;
-    case "followups_due": return `${n} ${s(n, "follow-up is", "follow-ups are")} due today. Please call on time.`;
-    case "followups_late": return `${n} ${s(n, "follow-up is", "follow-ups are")} late. Please clear ${s(n, "it", "them")} first.`;
-    case "no_result": return `${n} ${s(n, "call has", "calls have")} no result saved. Please save the result.`;
-    case "recycle_tomorrow": return `${n} ${s(n, "lead goes", "leads go")} back to the pool tomorrow if not worked. Please call today.`;
-    case "recycle_today": return `${n} ${s(n, "lead goes", "leads go")} back to the pool today if not worked. Please call now.`;
-    case "snooze_today": return `Snooze ends today for ${n} ${s(n, "lead", "leads")}. Please call ${s(n, "it", "them")}.`;
-    case "visits_today": return `${n} site ${s(n, "visit", "visits")} today. Please check the details.`;
-    case "attention": return `${n} ${s(n, "lead needs", "leads need")} your attention. Please check.`;
-    case "leave_approved": return "Your leave has been approved.";
-    case "leave_rejected": return "Your leave request was not approved. Please talk to HR.";
-    default: return `You have ${n} ${s(n, "update", "updates")} in the dashboard.`;
+    case "no_result": return { emoji: "📞", heading: `${n} ${plural(n, "call needs", "calls need")} a result`, please: "Please save the result", link };
+    case "assigned": return { emoji: "🆕", heading: `${n} new ${plural(n, "lead", "leads")}`, please: `Please call ${plural(n, "this lead", "these leads")}`, link };
+    case "assigned_data": return { emoji: "📋", heading: `${n} new data ${plural(n, "record", "records")}`, please: "Please start calling", link };
+    case "followups_due": return { emoji: "⏰", heading: `${n} ${plural(n, "follow-up", "follow-ups")} due`, please: "Please call on time", link };
+    case "followups_late": return { emoji: "⚠️", heading: `${n} ${plural(n, "follow-up", "follow-ups")} late`, please: `Please clear ${it} first`, link };
+    case "recycle_tomorrow": return { emoji: "♻️", heading: `${n} ${plural(n, "lead recycles", "leads recycle")} tomorrow`, please: `Please work ${it} before ${plural(n, "it goes", "they go")} back to the pool`, link };
+    case "recycle_today": return { emoji: "♻️", heading: `${n} ${plural(n, "lead is", "leads are")} about to recycle`, please: `Please call ${it} now`, link };
+    case "snooze_today": return { emoji: "⏳", heading: `Snooze ends for ${n} ${plural(n, "lead", "leads")}`, please: `Please call ${it} back`, link };
+    case "visits_today": return { emoji: "📍", heading: `${n} site ${plural(n, "visit", "visits")} scheduled`, please: "Please check the details", link };
+    case "attention": return { emoji: "🔔", heading: `${n} ${plural(n, "lead needs", "leads need")} attention`, please: "Please check", link };
+    case "leave_approved": return { emoji: "✅", heading: "Leave approved", please: "Please check the details", link };
+    case "leave_rejected": return { emoji: "❌", heading: "Leave not approved", please: "Please talk to HR", link };
+    default: return { emoji: "📌", heading: `${n} ${plural(n, "update", "updates")}`, please: "Please check the dashboard", link };
   }
 }
-export function greetingFor(employeeName: string | null | undefined): string {
+
+export const COMPANY_HEADING = "🏡 *Divya Padma Infosystem LLP*";
+export const DIVIDER = "━".repeat(18);
+export const SIGN_OFF = "Thank you, DPI CRM 🙏";
+const IST_MS = 5.5 * 3600e3;
+// 5-12 morning, 12-17 afternoon, otherwise evening (IST, at the moment the admin opens the message).
+export function greetingWord(now: number): string {
+  const h = new Date(now + IST_MS).getUTCHours();
+  return h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : "Good evening";
+}
+// "2:05 PM" (IST).
+export function istClock(now: number): string {
+  const d = new Date(now + IST_MS);
+  const h = d.getUTCHours(), m = d.getUTCMinutes();
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+// The whole message: company heading once, greeting + "as of" time, one block per kind with a count above 0, sign-off
+// once. "" when nothing is pending (the caller then offers no message).
+export function composeMessage(employeeName: string | null | undefined, blocks: WaBlock[], now: number): string {
+  if (blocks.length === 0) return "";
   const f = firstName(employeeName);
-  return f ? `Hi ${f},` : "Hi,";
+  const body = blocks.map((b) => `${b.emoji} *${b.heading}*\n${b.please}\n👉 ${b.link}`).join("\n\n");
+  return `${COMPANY_HEADING}\n${DIVIDER}\n${greetingWord(now)}${f ? `, ${f}` : ""} 👋\nYour pending work as of *${istClock(now)}*\n\n${body}\n\n${DIVIDER}\n${SIGN_OFF}`;
 }
-export function messageFor(employeeName: string | null | undefined, kind: WaKind, n: number, leadId?: string | null): string {
-  return `${greetingFor(employeeName)} ${lineFor(kind, n)}\n${linkFor(kind, n, leadId)}`;
+export function messageFor(employeeName: string | null | undefined, kind: WaKind, n: number, leadId: string | null | undefined, now: number): string {
+  return n > 0 ? composeMessage(employeeName, [blockFor(kind, n, leadId)], now) : "";
 }
-// All of one employee's open items in one message: one line + link per kind, worst first.
-const ORDER: WaKind[] = ["followups_late", "no_result", "recycle_today", "recycle_tomorrow", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
-export function combinedMessage(employeeName: string | null | undefined, groups: { kind: WaKind; count: number; leadId?: string | null }[]): string {
+// All of one employee's open items in one message, one block per kind (most urgent first), kinds merged.
+const ORDER: WaKind[] = ["no_result", "followups_late", "recycle_today", "recycle_tomorrow", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
+export function combinedMessage(employeeName: string | null | undefined, groups: { kind: WaKind; count: number; leadId?: string | null }[], now: number): string {
   const merged = new Map<WaKind, { count: number; leadId: string | null }>();
   for (const g of groups) {
+    if (g.count <= 0) continue;
     const m = merged.get(g.kind);
     merged.set(g.kind, m ? { count: m.count + g.count, leadId: null } : { count: g.count, leadId: g.leadId ?? null });
   }
-  const lines = ORDER.filter((k) => merged.has(k)).map((k) => {
-    const m = merged.get(k)!;
-    return `- ${lineFor(k, m.count)}\n  ${linkFor(k, m.count, m.leadId)}`;
-  });
-  return `${greetingFor(employeeName)} today's updates:\n${lines.join("\n")}`;
+  return composeMessage(employeeName, ORDER.filter((k) => merged.has(k)).map((k) => blockFor(k, merged.get(k)!.count, merged.get(k)!.leadId)), now);
 }
 
 export const NUMBER_ERROR = "Enter a 10-digit mobile number starting with 6, 7, 8 or 9.";
