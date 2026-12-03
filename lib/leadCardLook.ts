@@ -299,11 +299,14 @@ export const GLASS_BOX: CSSProperties = { background: "rgba(255,255,255,.7)", bo
 // chevron buttons), a hairline border in the tone and accent-coloured
 // text/icon. Contrast (text on the darker end): NEW 5.6:1, FOLLOW_UP
 // 4.7:1, OVERDUE 5.4:1, QUIET 8.6:1 (AA).
+// 2026-12-03: a late / overdue lead's Call button is always green (the palette's
+// success green: #e2f7eb / #c9ecd8 / #166534 / #16a34a); red stays only on the
+// status (tags, badges, text). The label is ink on both ends (AA).
 export const NAME_COLOR = INK;
 const CALL_TONE: Record<PassTone, { from: string; to: string; text: string; ring: string; glow: string }> = {
   NEW: { from: "#f7faff", to: "#e2ecff", text: "#1d4ed8", ring: "rgba(37,99,235,.28)", glow: "rgba(37,99,235,.22)" },
   FOLLOW_UP: { from: "#f4fcfa", to: "#dcf3ec", text: "#0f766e", ring: "rgba(13,148,136,.30)", glow: "rgba(13,148,136,.20)" },
-  OVERDUE: { from: "#fff8f5", to: "#ffe4da", text: "#b42318", ring: "rgba(209,52,58,.28)", glow: "rgba(209,52,58,.22)" },
+  OVERDUE: { from: "#e2f7eb", to: "#c9ecd8", text: "#166534", ring: "rgba(22,163,74,.30)", glow: "rgba(22,163,74,.22)" },
   QUIET: { from: "#f9fafc", to: "#e6ebf1", text: "#334155", ring: "rgba(100,116,139,.30)", glow: "rgba(71,85,105,.18)" }
 };
 export function callStyle(tone: PassTone): CSSProperties {

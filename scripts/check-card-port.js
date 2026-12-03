@@ -75,6 +75,19 @@ const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((l) =
 check("new cards: English, no purple / violet / fuchsia, no dark mode", !/purple|violet|fuchsia|dark:|#7c3aed|#8b5cf6|#a855f7/i.test(code(cards)) && !/[ऀ-ॿ]/.test(cards));
 check("new cards: icon buttons and Journey are 44 px", read("lib/leadCardLook.ts").includes("shrink-0 h-11 w-11") && read("lib/leadCardLook.ts").includes("h-11 rounded-[13px]") && (lv2.match(/min-h-11/g) || []).length >= 2);
 
+// 4b) Call button never red (2026-12-03): every tone of callStyle (incl. OVERDUE) uses no red, the new components only
+// colour their Call button through callStyle; red stays on the status (tags, badges, text).
+{
+  const look = read("lib/leadCardLook.ts");
+  const tones = look.slice(look.indexOf("const CALL_TONE"), look.indexOf("export function callStyle"));
+  check("Call button: no red in any callStyle tone (late / overdue = green)", tones.includes("OVERDUE: { from: \"#e2f7eb\"") && !/#b42318|#d1343a|#e5484d|#fff8f5|#ffe4da|209,s*52,s*58|229,s*72,s*77|red-|rose-/i.test(tones));
+  for (const f of ["components/LeadCardV2.tsx", "components/DataCardV2.tsx", "components/EmployeeHomeV3.tsx"]) {
+    const src = read(f);
+    const calls = src.split("href={`tel:").slice(1).map((p) => p.slice(0, 600));
+    check(`${f}: Call button colour only from callStyle, never red`, calls.length > 0 && calls.every((p) => p.includes("callStyle(") && !/red-|rose-|#b42318|#d1343a/.test(p)));
+  }
+}
+
 // 5) Last note.
 const ll = read("lib/useLastLog.ts");
 check("last note: one RPC in the POST body, 200 a call, batched, no table read, no id list in a URL, no polling", ll.includes('supabase.rpc("get_last_notes", { p_history_ids:') && ll.includes("LAST_LOG_CHUNK = 200")
