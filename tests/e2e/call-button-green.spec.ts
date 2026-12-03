@@ -112,6 +112,9 @@ test("call button: lead list (new cards) overdue lead = green Call, red only on 
   expect(looks.length).toBeGreaterThan(0);
   expect(looks.some((l) => l.includes(GREEN)), "an overdue lead's Call is green").toBe(true);
   for (const l of looks) for (const r of RED) expect(l, "no red Call button").not.toContain(r);
+  // the overdue card's Update (pencil) button is the champagne tone, not red
+  const pencil = await page.locator("#lead-card-lead-21").getByRole("button").evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor + " " + getComputedStyle(e).color));
+  for (const l of pencil) for (const r of ["rgb(255, 241, 238)", "rgb(180, 35, 24)"]) expect(l, "no red buttons on the overdue card").not.toContain(r);
   await shot(page, "leads-overdue", info.project.name, "#lead-card-lead-21");
 });
 

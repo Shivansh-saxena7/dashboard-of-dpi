@@ -80,6 +80,8 @@ check("new cards: icon buttons and Journey are 44 px", read("lib/leadCardLook.ts
 {
   const look = read("lib/leadCardLook.ts");
   const tones = look.slice(look.indexOf("const CALL_TONE"), look.indexOf("export function callStyle"));
+  const od = look.slice(look.indexOf("  OVERDUE: {"), look.indexOf("  QUIET: {"));
+  check("Update (pencil) button on an overdue card: champagne tone, not red", od.includes('update: raised("#FBF9F4", "#e6d9bb", "#7d6028")') && !/#b42318|#fff1ee|209,\s*52,\s*58/.test(od.slice(od.indexOf("update:"))));
   check("Call button: no red in any callStyle tone (late / overdue = green)", tones.includes("OVERDUE: { from: \"#e2f7eb\"") && !/#b42318|#d1343a|#e5484d|#fff8f5|#ffe4da|209,s*52,s*58|229,s*72,s*77|red-|rose-/i.test(tones));
   for (const f of ["components/LeadCardV2.tsx", "components/DataCardV2.tsx", "components/EmployeeHomeV3.tsx"]) {
     const src = read(f);

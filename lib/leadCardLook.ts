@@ -80,7 +80,9 @@ export const PASS: Record<
     project: "#475569",
     call: "linear-gradient(135deg, #f0663a 0%, #dc3545 100%)",
     callShadow: "0 8px 16px -10px rgba(220,53,69,.55)",
-    update: raised("#fff1ee", "rgba(209,52,58,.22)", "#b42318")
+    // 2026-12-03: the Update (pencil) button on a late / overdue card is the neutral champagne tone, not red; red
+    // stays only on the status (tags, badges, text).
+    update: raised("#FBF9F4", "#e6d9bb", "#7d6028")
   },
   QUIET: {
     accent: "#64748b",
