@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import PageHeader from "@/components/PageHeader";
+import { useNotificationWhatsApp } from "@/components/NotificationWhatsApp";
 export default function NotificationsPage() {
 
   // Server-side (2026-10-03): this used to load the whole notification
@@ -71,6 +72,8 @@ export default function NotificationsPage() {
   }
 
   const filteredNotifications = notifications;
+  // WhatsApp (2026-12-03): Open + WhatsApp per row, a by-employee queue; from the rows already loaded here.
+  const wa = useNotificationWhatsApp(notifications);
 
   return (
 
@@ -209,6 +212,7 @@ export default function NotificationsPage() {
       ) : (
 
         <div className="space-y-4">
+          {wa.bar}
 
           {filteredNotifications.map((item) => (
 
@@ -373,6 +377,7 @@ export default function NotificationsPage() {
                 </div>
 
               </div>
+              <div className="mt-3 border-t border-slate-100 pt-3">{wa.rowActions(item)}</div>
 
             </motion.div>
 
@@ -393,6 +398,7 @@ export default function NotificationsPage() {
 
       )}
 
+      {wa.overlay}
     </div>
 
   );

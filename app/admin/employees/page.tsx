@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { todayKey } from "@/lib/leaderboardWeek";
 
 import PageHeader from "@/components/PageHeader";
+import EmployeeWhatsAppNumbers from "@/components/EmployeeWhatsAppNumbers";
 export default function Employees(){
     const router = useRouter();
 
@@ -388,6 +389,9 @@ onDelete={deleteEmployee}
     </button>
   }
 />
+
+{/* WhatsApp numbers (2026-12-03): admin-only, collapsed by default */}
+<EmployeeWhatsAppNumbers employees={employees} />
 
 
 
