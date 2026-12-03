@@ -163,8 +163,6 @@ flex-col
 )}
 
 <Footer />
-{/* Room for the new Home sticky "Start with next lead" button. */}
-{showNewHome && <div aria-hidden className="h-24" />}
 </main>
 
 );
