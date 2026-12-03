@@ -72,8 +72,8 @@ export default function NotificationsPage() {
   }
 
   const filteredNotifications = notifications;
-  // WhatsApp (2026-12-03): Open + WhatsApp per row, a by-employee queue; from the rows already loaded here.
-  const wa = useNotificationWhatsApp(notifications);
+  // WhatsApp (2026-12-03): Open + WhatsApp per row and a by-employee queue; every message from live counts.
+  const wa = useNotificationWhatsApp();
 
   return (
 

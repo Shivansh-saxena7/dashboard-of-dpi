@@ -89,28 +89,43 @@ async function teamRpc(context: BrowserContext, mode: "ok" | "missing" | "refuse
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
 
-// ---- Admin notification WhatsApp (2026-12-03): Open + WhatsApp per row, preview sheet, wa.me link, Add number,
-// combined message + queue, number validation on the Employees page, role check. Fake data only. ----
+// ---- Admin notification WhatsApp (2026-12-03, v3: live counts). Every message comes from the mocked
+// get_admin_employee_pending (fake data), never from notification rows. Fake data only. ----
 const WSHOTS = "C:/work/reports/admin_notification_whatsapp";
 fs.mkdirSync(WSHOTS, { recursive: true });
 const E_A = "11111111-1111-4111-8111-111111111111";
 const E_B = "22222222-2222-4222-8222-222222222222";
+const E_C = "55555555-5555-4555-8555-555555555555";
 const LEAD = "33333333-3333-4333-8333-333333333333";
+const DATA = "66666666-6666-4666-8666-666666666666";
+const DIV = "━".repeat(18);
 const at = (minAgo: number) => iso(NOW - minAgo * MIN);
+// Notification rows: their own text / counts are deliberately different from the live counts below.
 const ROWS = [
-  { id: 101, employee_id: E_A, employee_name: "Fake Alpha Person", type: "LEAD_ASSIGNED", title: "New lead", message: "A lead was assigned", created_at: at(5), is_read: false, related_lead_id: LEAD },
-  { id: 102, employee_id: E_A, employee_name: "Fake Alpha Person", type: "CALL_OUTCOME_MISSING", title: "Result missing", message: "Save the result", created_at: at(15), is_read: false, related_lead_id: null },
-  { id: 103, employee_id: E_A, employee_name: "Fake Alpha Person", type: "CALL_OUTCOME_MISSING", title: "Result missing", message: "Save the result", created_at: at(25), is_read: false, related_lead_id: null },
-  { id: 104, employee_id: E_B, employee_name: "Fake Beta Person", type: "RECYCLE_TOMORROW", title: "Recycle tomorrow", message: "Leads recycle tomorrow", created_at: at(35), is_read: true, related_lead_id: null }
+  { id: 101, employee_id: E_A, employee_name: "Fake Alpha Person", type: "LEAD_ASSIGNED", title: "New lead", message: "5 leads were assigned", created_at: at(5), is_read: false, related_lead_id: LEAD },
+  { id: 102, employee_id: E_A, employee_name: "Fake Alpha Person", type: "CALL_OUTCOME_MISSING", title: "Result missing", message: "Save the result", created_at: at(15), is_read: true, related_lead_id: null },
+  { id: 104, employee_id: E_B, employee_name: "Fake Beta Person", type: "RECYCLE_TOMORROW", title: "Recycle tomorrow", message: "Leads recycle tomorrow", created_at: at(35), is_read: true, related_lead_id: null },
+  { id: 105, employee_id: E_C, employee_name: "Fake Gamma Person", type: "LEAD_REMINDER", title: "Reminder", message: "Call back", created_at: at(45), is_read: false, related_lead_id: null }
 ];
-async function waMocks(context: BrowserContext, mode: "ok" | "missing", numbers: Record<string, string> = { [E_A]: "919876543210" }) {
+const member = (id: string, name: string, o: Partial<Record<"no_result" | "new_leads" | "new_data" | "snooze" | "visits", [number, string | null]>> = {}) => ({
+  employee_id: id, name, no_result: [0, null], new_leads: [0, null], new_data: [0, null], due: [], missed: [], snooze: [0, null], visits: [0, null], sla: [], ...o
+});
+const LIVE = [
+  member(E_A, "Fake Alpha Person", { no_result: [2, null], new_leads: [1, LEAD] }),
+  member(E_B, "Fake Beta Person", { new_data: [1, DATA] }),
+  member(E_C, "Fake Gamma Person")
+];
+async function waMocks(context: BrowserContext, mode: "ok" | "missing" | "live-off", numbers: Record<string, string> = { [E_A]: "919876543210" }, live: unknown[] = LIVE, rows: unknown[] = ROWS) {
   const sets: unknown[] = [];
   await context.route(`${FAKE_SUPABASE}/rest/v1/notification*`, (route) => {
-    if (route.request().method() === "HEAD") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-range": `0-0/${ROWS.length}` }, body: "" });
-    return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "content-range": `0-${ROWS.length - 1}/${ROWS.length}` }, body: JSON.stringify(ROWS) });
+    if (route.request().method() === "HEAD") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-range": `0-0/${rows.length}` }, body: "" });
+    return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "content-range": `0-${rows.length - 1}/${rows.length}` }, body: JSON.stringify(rows) });
   });
   await context.route(`${FAKE_SUPABASE}/rest/v1/rpc/get_admin_employee_whatsapp`, (route) =>
-    route.fulfill(mode === "ok" ? json(Object.entries(numbers).map(([employee_id, whatsapp_number]) => ({ employee_id, whatsapp_number }))) : json({ code: "PGRST202", message: "Could not find the function" }, 404))
+    route.fulfill(mode === "missing" ? json({ code: "PGRST202", message: "Could not find the function" }, 404) : json(Object.entries(numbers).map(([employee_id, whatsapp_number]) => ({ employee_id, whatsapp_number }))))
+  );
+  await context.route(`${FAKE_SUPABASE}/rest/v1/rpc/get_admin_employee_pending`, (route) =>
+    route.fulfill(mode === "ok" ? json({ generated_at: iso(NOW), members: live }) : json({ code: "PGRST202", message: "Could not find the function" }, 404))
   );
   await context.route(`${FAKE_SUPABASE}/rest/v1/rpc/set_admin_employee_whatsapp`, (route) => {
     sets.push(route.request().postDataJSON());
@@ -119,14 +134,17 @@ async function waMocks(context: BrowserContext, mode: "ok" | "missing", numbers:
   return sets;
 }
 const noSide = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+const words = (t: string) => t.split("\n").filter((l) => !l.startsWith("👉 ")).join("\n");
 
-test("WhatsApp: row buttons, preview with name + number + editable message, wa.me link, Copy, opened mark; 44px; no side scroll", async ({ page, context }, info) => {
+test("WhatsApp: a row opens the employee's LIVE message (not the notification's text); branded format; wa.me; Copy; opened mark; 44px", async ({ page, context }, info) => {
   await setup(context, page);
   await waMocks(context, "ok");
   await page.goto("/admin/notifications");
-  const btn = page.getByTestId("wa-btn-101");
+  const btn = page.getByTestId("wa-btn-102"); // a read, older row: still the live message
   await expect(btn).toHaveText(/WhatsApp/);
   await expect(page.getByTestId("wa-btn-104")).toHaveText(/Add number/);
+  await expect(page.getByTestId("wa-btn-105")).toHaveText(/Nothing pending/);
+  await expect(page.getByTestId("wa-btn-105")).toBeDisabled();
   await expect(page.getByTestId("wa-open-item-101")).toBeVisible();
   await btn.click();
   const sheet = page.getByTestId("wa-sheet");
@@ -134,11 +152,14 @@ test("WhatsApp: row buttons, preview with name + number + editable message, wa.m
   await expect(sheet.getByTestId("wa-number")).toHaveText("+91 98765 43210");
   const text = await sheet.getByTestId("wa-text").inputValue();
   const lines = text.split("\n");
-  expect(lines.slice(0, 5)).toEqual(["🏡 *Divya Padma Infosystem LLP*", "━━━━━━━━━━━━━━━━━━", "Good afternoon, Fake 👋", "Your pending work as of *2:00 PM*", ""]);
-  expect(lines.slice(5, 8)).toEqual(["🆕 *1 new lead*", "Please call this lead", `👉 https://dashboard.divyapadma.com/leads?openLead=${LEAD}`]);
-  expect(lines.slice(-2)).toEqual(["━━━━━━━━━━━━━━━━━━", "Thank you, DPI CRM 🙏"]);
-  expect(lines.filter((l) => !l.startsWith("👉 ")).join("\n")).not.toMatch(/today/i);
-  expect(text).not.toMatch(/Fake Lead|9000\d{6}/); // never a customer's name or number
+  expect(lines.slice(0, 5)).toEqual(["🏡 *Divya Padma Infosystem LLP*", DIV, "Good afternoon, Fake 👋", "Your pending work as of *2:00 PM*", ""]);
+  expect(lines.slice(5, 9)).toEqual(["📞 *2 calls need a result*", "Please save the result", "👉 https://dashboard.divyapadma.com/leads?filter=pending-result", ""]);
+  expect(lines.slice(9, 12)).toEqual(["🆕 *1 new lead*", "Please call this lead", `👉 https://dashboard.divyapadma.com/leads?openLead=${LEAD}`]);
+  expect(lines.slice(-2)).toEqual([DIV, "Thank you, DPI CRM 🙏"]);
+  expect(text).not.toContain("5 leads"); // nothing from the notification's own text
+  expect(text).not.toContain("data record"); // count 0 -> no block
+  expect(words(text)).not.toMatch(/today/i);
+  expect(text).not.toMatch(/Fake Lead|9000\d{6}/);
   await sheet.getByTestId("wa-text").fill(text + "\nThanks");
   const href = await sheet.getByTestId("wa-open").getAttribute("href");
   expect(href).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
@@ -150,17 +171,12 @@ test("WhatsApp: row buttons, preview with name + number + editable message, wa.m
   await sheet.getByTestId("wa-open").click();
   await (await popup)?.close();
   await page.getByTestId("wa-sheet").getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.getByTestId("wa-opened-101")).toContainText("WhatsApp opened ✓");
-  // called-no-result: two of them today -> count 2, list link
-  await page.getByTestId("wa-btn-102").click();
-  const t2 = await page.getByTestId("wa-text").inputValue();
-  expect(t2).toContain("📞 *2 calls need a result*\nPlease save the result\n👉 https://dashboard.divyapadma.com/leads?filter=pending-result\n");
-  await page.getByTestId("wa-sheet").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByTestId("wa-opened-102")).toContainText("WhatsApp opened ✓");
   expect(await noSide(page)).toBe(true);
   await page.screenshot({ path: `${WSHOTS}/list-${info.project.name}.png`, fullPage: true });
 });
 
-test("WhatsApp: no number -> Add number; a wrong number shows a clear error; a right one saves with +91 and opens the preview", async ({ page, context }) => {
+test("WhatsApp: no number -> Add number; a wrong number shows a clear error; a right one saves with +91; one data record -> its deep link", async ({ page, context }) => {
   await setup(context, page);
   const sets = await waMocks(context, "ok");
   await page.goto("/admin/notifications");
@@ -175,39 +191,43 @@ test("WhatsApp: no number -> Add number; a wrong number shows a clear error; a r
   await expect(sheet.getByTestId("wa-number")).toHaveText("+91 70000 11111");
   expect(sets).toEqual([{ p_items: [{ employee_id: E_B, number: "917000011111" }] }]);
   const t = await sheet.getByTestId("wa-text").inputValue();
-  expect(t).toContain("♻️ *1 lead recycles tomorrow*\nPlease work it before it goes back to the pool\n👉 https://dashboard.divyapadma.com/leads?filter=recycling-tomorrow");
+  expect(t).toContain(`📋 *1 new data record*\nPlease start calling\n👉 https://dashboard.divyapadma.com/data?openLead=${DATA}`);
+  expect(t).not.toContain("recycle"); // the row was about recycling; the live counts say nothing recycles
 });
 
-test("WhatsApp: Send all = one combined message per employee; queue moves with Next", async ({ page, context }, info) => {
+test("WhatsApp: chips and queue from live counts (most pending first, nothing-pending employees left out); Next", async ({ page, context }, info) => {
   await setup(context, page);
   await waMocks(context, "ok", { [E_A]: "919876543210", [E_B]: "917000011111" });
   await page.goto("/admin/notifications");
+  await expect(page.getByTestId(`wa-all-${E_A}`)).toContainText("3");
+  await expect(page.getByTestId(`wa-all-${E_B}`)).toContainText("1");
+  await expect(page.getByTestId(`wa-all-${E_C}`)).toHaveCount(0);
+  await expect(page.getByTestId("wa-queue-start")).toHaveText(/Start queue \(2\)/);
   await page.getByTestId("wa-queue-start").click();
   const sheet = page.getByTestId("wa-sheet");
   await expect(sheet.getByTestId("wa-name")).toHaveText("Fake Alpha Person");
   const t = await sheet.getByTestId("wa-text").inputValue();
-  expect(t.split("Divya Padma Infosystem LLP").length).toBe(2); // heading once
-  expect(t.split("Thank you, DPI CRM 🙏").length).toBe(2); // sign-off once
-  expect(t).toContain("📞 *2 calls need a result*");
-  expect(t).toContain("🆕 *1 new lead*");
-  expect(t.indexOf("calls need a result")).toBeLessThan(t.indexOf("new lead")); // most urgent first
-  expect(t).not.toContain("data record"); // count 0 -> no block
-  expect(t.split("\n").filter((l) => !l.startsWith("👉 ")).join("\n")).not.toMatch(/today/i);
-  expect(t).not.toMatch(/Fake Lead|9000\d{6}/);
+  expect(t.split("Divya Padma Infosystem LLP").length).toBe(2);
+  expect(t.split("Thank you, DPI CRM 🙏").length).toBe(2);
+  expect(t.indexOf("calls need a result")).toBeLessThan(t.indexOf("new lead"));
   await page.screenshot({ path: `${WSHOTS}/combined-${info.project.name}.png` });
   await sheet.getByTestId("wa-next").click();
   await expect(sheet.getByTestId("wa-name")).toHaveText("Fake Beta Person");
   await expect(sheet.getByTestId("wa-next")).toHaveCount(0);
 });
 
-test("WhatsApp: functions not in the database -> buttons disabled with a clear message, page still works", async ({ page, context }) => {
-  await setup(context, page);
-  await waMocks(context, "missing");
-  await page.goto("/admin/notifications");
-  await expect(page.getByTestId("wa-bar-off")).toHaveText("WhatsApp numbers are not set up yet.");
-  await expect(page.getByTestId("wa-btn-101")).toBeDisabled();
-  await expect(page.getByTestId("wa-open-item-101")).toBeEnabled();
-});
+for (const mode of ["live-off", "missing"] as const) {
+  test(`WhatsApp: live counts unavailable (${mode}) -> every WhatsApp button disabled, no message from notifications; list still works`, async ({ page, context }) => {
+    await setup(context, page);
+    await waMocks(context, mode);
+    await page.goto("/admin/notifications");
+    await expect(page.getByTestId("wa-bar-off")).toContainText("Live counts unavailable. Try again.");
+    for (const id of [101, 102, 104, 105]) await expect(page.getByTestId(`wa-btn-${id}`)).toBeDisabled();
+    await expect(page.getByTestId("wa-queue-start")).toBeDisabled();
+    await expect(page.getByTestId("wa-open-item-101")).toBeEnabled();
+    await expect(page.getByText("5 leads were assigned")).toBeVisible(); // the list itself is unchanged
+  });
+}
 
 test("Employees page: WhatsApp numbers box, wrong number error, Save all with +91", async ({ page, context }, info) => {
   await setup(context, page);
@@ -244,13 +264,10 @@ test("role check: a non-admin never sees the WhatsApp tools", async ({ page, con
 
 test("layout: employee chips wrap (no side scroll, no cut names), Start queue full width on phones; 44px", async ({ page, context }, info) => {
   await setup(context, page);
-  await waMocks(context, "ok");
-  const many = Array.from({ length: 9 }, (_, i) => ({ id: 500 + i, employee_id: `44444444-4444-4444-8444-44444444440${i}`, employee_name: i % 3 === 0 ? `Fake Very Long Employee Name Number ${i} For Wrapping Checks` : `Fake Person ${i}`, type: "CALL_OUTCOME_MISSING", title: "Result missing", message: "Save the result", created_at: at(5 + i), is_read: false, related_lead_id: null }));
-  await context.route(`${FAKE_SUPABASE}/rest/v1/notification*`, (route) =>
-    route.request().method() === "HEAD"
-      ? route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-range": `0-0/${many.length}` }, body: "" })
-      : route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "content-range": `0-${many.length - 1}/${many.length}` }, body: JSON.stringify(many) })
-  );
+  const ids = Array.from({ length: 9 }, (_, i) => `44444444-4444-4444-8444-44444444440${i}`);
+  const names = ids.map((_, i) => (i % 3 === 0 ? `Fake Very Long Employee Name Number ${i} For Wrapping Checks` : `Fake Person ${i}`));
+  await waMocks(context, "ok", { [ids[0]]: "919876543210" }, ids.map((id, i) => member(id, names[i], { no_result: [i + 1, null] })),
+    ids.map((id, i) => ({ id: 500 + i, employee_id: id, employee_name: names[i], type: "CALL_OUTCOME_MISSING", title: "Result missing", message: "Save the result", created_at: at(5 + i), is_read: false, related_lead_id: null })));
   await page.goto("/admin/notifications");
   await expect(page.getByTestId("wa-chips")).toBeVisible();
   const sizes = info.project.name === "desktop-chromium" ? [[1366, 768], [820, 1180]] : [[375, 667]];
@@ -261,18 +278,18 @@ test("layout: employee chips wrap (no side scroll, no cut names), Start queue fu
       const ul = document.querySelector('[data-testid="wa-chips"]') as HTMLElement;
       const chips = Array.from(ul.querySelectorAll("button")) as HTMLElement[];
       const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1;
-      const names = Array.from(document.querySelectorAll('[data-testid^="wa-row-"], [data-testid="wa-bar"] h2')) as HTMLElement[];
-      return { ulCut: cut(ul), chipCut: chips.filter(cut).length, rows: new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top))).size, minH: Math.min(...chips.map((c) => c.getBoundingClientRect().height)), page: document.documentElement.scrollWidth > window.innerWidth + 1, other: names.filter(cut).length };
+      const other = Array.from(document.querySelectorAll('[data-testid^="wa-row-"], [data-testid="wa-bar"] h2')) as HTMLElement[];
+      return { ulCut: cut(ul), chipCut: chips.filter(cut).length, rows: new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top))).size, minH: Math.min(...chips.map((c) => c.getBoundingClientRect().height)), page: document.documentElement.scrollWidth > window.innerWidth + 1, other: other.filter(cut).length };
     });
     expect(m, `${w}x${h}`).toMatchObject({ ulCut: false, chipCut: 0, page: false, other: 0 });
     expect(m.rows, "chips use more than one line").toBeGreaterThan(1);
     expect(m.minH).toBeGreaterThanOrEqual(44);
     const q = (await page.getByTestId("wa-queue-start").boundingBox())!, bar = (await page.getByTestId("wa-bar").boundingBox())!;
-    if (w < 640) expect(q.width).toBeGreaterThan(bar.width - 60); // full width on phones
-    else expect(q.x + q.width).toBeGreaterThan(bar.x + bar.width - 40); // right side on desktop
+    if (w < 640) expect(q.width).toBeGreaterThan(bar.width - 60);
+    else expect(q.x + q.width).toBeGreaterThan(bar.x + bar.width - 40);
     await page.screenshot({ path: `${WSHOTS}/chips-${info.project.name}-${w}x${h}.png` });
   }
-  await page.getByTestId("wa-all-44444444-4444-4444-8444-444444444400").click();
+  await page.getByTestId(`wa-all-${ids[0]}`).click();
   await page.screenshot({ path: `${WSHOTS}/message-${info.project.name}.png` });
 });
 

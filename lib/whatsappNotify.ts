@@ -1,5 +1,4 @@
 // WhatsApp from the Admin notification panel (2026-12-03): pure helpers, no database access.
-// - kindOf(type): which message a notification type gets.
 // - messageFor / combinedMessage: the branded message (company heading, greeting + "as of" time, one block per kind
 //   with a count, sign-off); counts and links only, never a customer name or number; never says "today".
 // - linkFor: the employee's page on the production domain (an existing list filter, or the one lead when there is
@@ -24,25 +23,6 @@ export type WaKind =
   | "leave_approved"
   | "leave_rejected"
   | "general";
-
-const TYPE_KIND: Record<string, WaKind> = {
-  LEAD_ASSIGNED: "assigned",
-  DATA_ASSIGNED: "assigned_data",
-  LEAD_REMINDER: "followups_due",
-  SLA_WARNING: "attention",
-  CALL_OUTCOME_MISSING: "no_result",
-  STATUS_UPDATE_NO_CONTACT_CLICK: "no_result",
-  RECYCLE_TOMORROW: "recycle_tomorrow",
-  PAUSE_EXPIRY_WARNING: "snooze_today",
-  PAUSE_EXPIRED: "snooze_today",
-  CATCHER_LEAD_VISIT: "visits_today",
-  VISIT_VERIFICATION_OVERDUE: "visits_today",
-  LEAVE_APPROVED: "leave_approved",
-  LEAVE_REJECTED: "leave_rejected"
-};
-export function kindOf(type: string | null | undefined): WaKind {
-  return TYPE_KIND[type ?? ""] ?? "general";
-}
 
 // Existing list filters (components/LeadList.tsx, lib/employeeHome.ts HOME_FILTER_LABELS).
 const LIST: Record<WaKind, string> = {
@@ -114,9 +94,6 @@ export function composeMessage(employeeName: string | null | undefined, blocks: 
   const body = blocks.map((b) => `${b.emoji} *${b.heading}*\n${b.please}\n👉 ${b.link}`).join("\n\n");
   return `${COMPANY_HEADING}\n${DIVIDER}\n${greetingWord(now)}${f ? `, ${f}` : ""} 👋\nYour pending work as of *${istClock(now)}*\n\n${body}\n\n${DIVIDER}\n${SIGN_OFF}`;
 }
-export function messageFor(employeeName: string | null | undefined, kind: WaKind, n: number, leadId: string | null | undefined, now: number): string {
-  return n > 0 ? composeMessage(employeeName, [blockFor(kind, n, leadId)], now) : "";
-}
 // All of one employee's open items in one message, one block per kind (most urgent first), kinds merged.
 const ORDER: WaKind[] = ["no_result", "followups_late", "recycle_today", "recycle_tomorrow", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
 export function combinedMessage(employeeName: string | null | undefined, groups: { kind: WaKind; count: number; leadId?: string | null }[], now: number): string {
@@ -142,25 +119,4 @@ export function displayNumber(stored: string): string {
 }
 export function waLink(number: string, text: string): string {
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
-}
-
-// IST calendar day key, used to count today's notifications of one kind for one employee.
-export function istDay(iso: string): string {
-  return new Date(Date.parse(iso) + 5.5 * 3600e3).toISOString().slice(0, 10);
-}
-export type WaNotification = { id: string | number; employee_id?: string | null; employee_name?: string | null; type?: string | null; created_at: string; related_lead_id?: string | null };
-// Today's (IST) notifications of this row's employee and kind: the count for the row's message.
-export function rowCount(row: WaNotification, all: WaNotification[]): number {
-  const k = kindOf(row.type), d = istDay(row.created_at);
-  return Math.max(1, all.filter((n) => n.employee_id === row.employee_id && kindOf(n.type) === k && istDay(n.created_at) === d).length);
-}
-// One employee's notifications from the row's IST day, grouped by kind, for "Send all".
-export function employeeGroups(employeeId: string, all: WaNotification[], day: string): { kind: WaKind; count: number; leadId: string | null }[] {
-  const by = new Map<WaKind, { count: number; leadId: string | null }>();
-  for (const n of all) {
-    if (n.employee_id !== employeeId || istDay(n.created_at) !== day) continue;
-    const k = kindOf(n.type), m = by.get(k);
-    by.set(k, m ? { count: m.count + 1, leadId: null } : { count: 1, leadId: n.related_lead_id ?? null });
-  }
-  return Array.from(by, ([kind, v]) => ({ kind, ...v }));
 }
