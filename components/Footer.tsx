@@ -1,7 +1,8 @@
 export default function Footer() {
   return (
-    <footer className="w-full mt-10 pt-6 border-t border-slate-200">
-      <div className="flex flex-col items-center gap-2 pb-4 px-4">
+    <div className="mt-auto w-full pt-6 sm:pt-10" data-testid="app-footer-wrap">
+    <footer className="w-full pt-4 sm:pt-6 border-t border-slate-200" data-testid="app-footer">
+      <div className="flex flex-col items-center gap-1.5 sm:gap-2 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-2">
           <span className="h-px w-6 bg-gradient-to-r from-transparent to-[#B8860B]/40" />
           <p className="text-[11px] font-semibold text-slate-600 tracking-wide">
@@ -29,5 +30,6 @@ export default function Footer() {
         </div>
       </div>
     </footer>
+    </div>
   );
 }

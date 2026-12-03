@@ -173,7 +173,7 @@ export default function CoordinatorLayout({
 
   return (
     <SessionGuard>
-      <div className="min-h-screen bg-transparent flex">
+      <div className="min-h-screen supports-[height:100dvh]:min-h-dvh bg-transparent flex">
 
         {menuOpen && (
           <div
@@ -230,7 +230,7 @@ export default function CoordinatorLayout({
             allotted width and overflow the whole page horizontally,
             since flex items default to min-width:auto (floored at
             content's min-content size) regardless of nesting depth. */}
-        <div className="flex-1 lg:ml-[230px] w-full min-w-0">
+        <div className="flex-1 lg:ml-[230px] w-full min-w-0 flex flex-col">
           <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200 px-5 h-[60px] flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button onClick={() => setMenuOpen(true)} className="lg:hidden">
@@ -261,7 +261,7 @@ export default function CoordinatorLayout({
             </div>
           </div>
 
-          <div className="p-3 lg:p-5">
+          <div className="p-3 lg:p-5 pb-0 lg:pb-0 flex flex-1 flex-col">
             {/* Page renders only after the access check passed (2026-11-15): no data query goes out with the anon key. */}
             {accessChecked || connectionLost ? children : <p className="py-10 text-center text-sm text-slate-500" aria-busy="true">Checking access...</p>}
             <Footer />

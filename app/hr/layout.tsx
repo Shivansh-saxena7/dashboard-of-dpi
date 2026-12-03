@@ -103,7 +103,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionGuard>
-      <div className="min-h-screen bg-transparent flex">
+      <div className="min-h-screen supports-[height:100dvh]:min-h-dvh bg-transparent flex">
         {menuOpen && (
           <div onClick={() => setMenuOpen(false)} className="fixed inset-0 bg-black/40 z-40 lg:hidden" />
         )}
@@ -157,7 +157,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
             allotted space and the whole page goes into horizontal
             overflow, since a descendant's own overflow-x-auto only
             contains overflow for itself, not for this ancestor. */}
-        <div className="flex-1 lg:ml-[230px] w-full min-w-0">
+        <div className="flex-1 lg:ml-[230px] w-full min-w-0 flex flex-col">
           <div className="lg:hidden sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200 px-5 h-[60px] flex items-center gap-4">
             <button onClick={() => setMenuOpen(true)}>
               <Menu size={26} />
@@ -165,7 +165,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
             <p className="font-bold text-slate-800">HR Portal</p>
           </div>
 
-          <div className="p-4 sm:p-6">
+          <div className="p-4 sm:p-6 pb-0 sm:pb-0 flex flex-1 flex-col">
             {/* Page renders only after the access check passed (2026-11-15): no data query goes out with the anon key. */}
             {accessChecked || connectionLost ? children : <p className="py-10 text-center text-sm text-slate-500" aria-busy="true">Checking access...</p>}
             <Footer />

@@ -130,7 +130,7 @@ export default function MyAttendancePage() {
   }
 
   return (
-    <main className="min-h-screen bg-transparent">
+    <main className="min-h-screen supports-[height:100dvh]:min-h-dvh bg-transparent flex flex-col">
       <Header />
       <EmployeeTabBar role={employee?.role} department={employee?.department} />
 

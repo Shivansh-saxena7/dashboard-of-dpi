@@ -133,8 +133,10 @@ if(!authChecked){
 return(
 
 <main className="
-min-h-screen
+min-h-screen supports-[height:100dvh]:min-h-dvh
 bg-transparent
+flex
+flex-col
 ">
 
 <Header />
