@@ -60,9 +60,13 @@ check("no kind's words say 'today'; every block has a Please line and a link lin
 // Live counts (v3): every message from get_admin_employee_pending; no notification-based counting left; no fallback.
 const pend = read("lib/useEmployeePending.ts");
 check("live counts: one admin-only call, 8 s timeout, no polling, no table reads", pend.includes('rpc("get_admin_employee_pending").abortSignal(ctrl.signal)') && pend.includes("PENDING_TIMEOUT_MS = 8000") && !/setInterval\(|\.from\(\s*["'`]/.test(pend));
+check("live counts: calls need a result = the Home's pending-result (isQueueable + isPendingResult)", pend.includes("isQueueable(l, now) && isPendingResult(l)"));
 check("live counts: late / recycle tomorrow use the Employee Home helpers", pend.includes("isFollowUpOverdue(l, calendar)") && pend.includes("recyclingTomorrowCutoffFor(l, calendar, now)") && pend.includes('from "@/lib/employeeHome"'));
 check("panel: messages only from live counts, never from notifications; disabled when live counts fail", panel.includes("useEmployeePending()") && panel.includes('"Live counts unavailable. Try again."') && panel.includes('"Nothing pending"') && !/rowCount|employeeGroups|messageFor|kindOf/.test(panel) && !/rowCount|employeeGroups|kindOf|TYPE_KIND/.test(lib));
 const psql = read("supabase/sql/2026-12-03_admin_employee_pending.sql");
+check("pending SQL: not called again = the Work Report's stuck_leads view; no SQL copy of calls need a result", psql.includes("from stuck_leads sl join mine m on m.id = sl.lead_id") && !psql.includes("'no_result'"));
+const nb = w.blockFor("not_called_again", 2, null), nb1 = w.blockFor("not_called_again", 1, "z");
+check("not called again block", w.NOT_CALLED_AGAIN_DAYS === 3 && nb.emoji === "🔁" && nb.heading === "2 leads not called again" && nb.please === "These were not connected 3 days ago. Please call again" && nb.link === "https://dashboard.divyapadma.com/leads" && nb1.please.startsWith("This was") && nb1.link.endsWith("/leads?openLead=z"));
 check("pending SQL draft: admin only, read-only, 5 s, revoke PUBLIC / anon, no customer name / mobile", ["security definer", "set search_path = public", "statement_timeout = '5s'", "public.is_admin()", "errcode = '42501'", "from public;", "from anon;", "to authenticated;", "stable"].every((x) => psql.includes(x)) && !/\bl\.(name|mobile)\b|\b(insert|update|delete)\s/i.test(psql.replace(/--.*$/gm, "")) && !psql.includes("\r"));
 
 // SQL draft.

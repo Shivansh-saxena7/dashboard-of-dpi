@@ -107,11 +107,13 @@ const ROWS = [
   { id: 104, employee_id: E_B, employee_name: "Fake Beta Person", type: "RECYCLE_TOMORROW", title: "Recycle tomorrow", message: "Leads recycle tomorrow", created_at: at(35), is_read: true, related_lead_id: null },
   { id: 105, employee_id: E_C, employee_name: "Fake Gamma Person", type: "LEAD_REMINDER", title: "Reminder", message: "Call back", created_at: at(45), is_read: false, related_lead_id: null }
 ];
-const member = (id: string, name: string, o: Partial<Record<"no_result" | "new_leads" | "new_data" | "snooze" | "visits", [number, string | null]>> = {}) => ({
-  employee_id: id, name, no_result: [0, null], new_leads: [0, null], new_data: [0, null], due: [], missed: [], snooze: [0, null], visits: [0, null], sla: [], ...o
+// "calls need a result" comes from the sla rows (the page runs the Employee Home helpers): a lead called after its last result.
+const pendingRow = (id: string) => [id, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 60 * MIN), null, iso(NOW - 2880 * MIN), iso(NOW - 180 * MIN), 1, iso(NOW - 60 * MIN)];
+const member = (id: string, name: string, o: Record<string, unknown> = {}) => ({
+  employee_id: id, name, not_called_again: [0, null], new_leads: [0, null], new_data: [0, null], due: [], missed: [], snooze: [0, null], visits: [0, null], sla: [] as unknown[], ...o
 });
 const LIVE = [
-  member(E_A, "Fake Alpha Person", { no_result: [2, null], new_leads: [1, LEAD] }),
+  member(E_A, "Fake Alpha Person", { new_leads: [1, LEAD], not_called_again: [2, null], sla: [pendingRow("77777777-7777-4777-8777-777777777771"), pendingRow("77777777-7777-4777-8777-777777777772")] }),
   member(E_B, "Fake Beta Person", { new_data: [1, DATA] }),
   member(E_C, "Fake Gamma Person")
 ];
@@ -154,7 +156,8 @@ test("WhatsApp: a row opens the employee's LIVE message (not the notification's 
   const lines = text.split("\n");
   expect(lines.slice(0, 5)).toEqual(["🏡 *Divya Padma Infosystem LLP*", DIV, "Good afternoon, Fake 👋", "Your pending work as of *2:00 PM*", ""]);
   expect(lines.slice(5, 9)).toEqual(["📞 *2 calls need a result*", "Please save the result", "👉 https://dashboard.divyapadma.com/leads?filter=pending-result", ""]);
-  expect(lines.slice(9, 12)).toEqual(["🆕 *1 new lead*", "Please call this lead", `👉 https://dashboard.divyapadma.com/leads?openLead=${LEAD}`]);
+  expect(lines.slice(9, 13)).toEqual(["🔁 *2 leads not called again*", "These were not connected 3 days ago. Please call again", "👉 https://dashboard.divyapadma.com/leads", ""]);
+  expect(lines.slice(13, 16)).toEqual(["🆕 *1 new lead*", "Please call this lead", `👉 https://dashboard.divyapadma.com/leads?openLead=${LEAD}`]);
   expect(lines.slice(-2)).toEqual([DIV, "Thank you, DPI CRM 🙏"]);
   expect(text).not.toContain("5 leads"); // nothing from the notification's own text
   expect(text).not.toContain("data record"); // count 0 -> no block
@@ -199,7 +202,7 @@ test("WhatsApp: chips and queue from live counts (most pending first, nothing-pe
   await setup(context, page);
   await waMocks(context, "ok", { [E_A]: "919876543210", [E_B]: "917000011111" });
   await page.goto("/admin/notifications");
-  await expect(page.getByTestId(`wa-all-${E_A}`)).toContainText("3");
+  await expect(page.getByTestId(`wa-all-${E_A}`)).toContainText("5");
   await expect(page.getByTestId(`wa-all-${E_B}`)).toContainText("1");
   await expect(page.getByTestId(`wa-all-${E_C}`)).toHaveCount(0);
   await expect(page.getByTestId("wa-queue-start")).toHaveText(/Start queue \(2\)/);
@@ -266,7 +269,7 @@ test("layout: employee chips wrap (no side scroll, no cut names), Start queue fu
   await setup(context, page);
   const ids = Array.from({ length: 9 }, (_, i) => `44444444-4444-4444-8444-44444444440${i}`);
   const names = ids.map((_, i) => (i % 3 === 0 ? `Fake Very Long Employee Name Number ${i} For Wrapping Checks` : `Fake Person ${i}`));
-  await waMocks(context, "ok", { [ids[0]]: "919876543210" }, ids.map((id, i) => member(id, names[i], { no_result: [i + 1, null] })),
+  await waMocks(context, "ok", { [ids[0]]: "919876543210" }, ids.map((id, i) => member(id, names[i], { not_called_again: [i + 1, null] })),
     ids.map((id, i) => ({ id: 500 + i, employee_id: id, employee_name: names[i], type: "CALL_OUTCOME_MISSING", title: "Result missing", message: "Save the result", created_at: at(5 + i), is_read: false, related_lead_id: null })));
   await page.goto("/admin/notifications");
   await expect(page.getByTestId("wa-chips")).toBeVisible();

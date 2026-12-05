@@ -3,7 +3,11 @@
 -- (:00/:15/:30/:45 IST) and the perf refresh (:37 IST).
 -- Why: the Admin WhatsApp message must show each employee's pending work as it is NOW (lead state), not old
 -- notifications. One light, admin-only, read-only call. Per active sales employee / team leader (deactivated: none):
---   no_result  [n, lead]  active assignments whose last Call tap has no result after it (= get_admin_team_today)
+--   not_called_again [n, lead]  the Work Report's "stuck leads" (view public.stuck_leads, used by
+--                         get_employee_work_report): LEAD, not terminal (is_lead_terminal), status NOT_CONNECTED,
+--                         called exactly once (call_count = 1) and that call 3+ days ago (last_call_click_at). On top,
+--                         the lead must still be the employee's (active own assignment), not merged, not paused
+--                         (snooze / visit lock) and still in the Leads stage (no follow-up set since).
 --   new_leads  [n, lead]  LEAD leads untouched in the current assignment (= lib/newLeadFilter.ts
 --                         isUntouchedInCurrentAssignment: no call, no first call / WhatsApp, no outcome, no activity
 --                         later than 2 s after the assignment)
@@ -14,10 +18,11 @@
 --   snooze     [n, lead]  Snooze ending within today's IST day (lib/employeeHome.ts isSnoozeEndingToday)
 --   visits     [n, lead]  Visit-lock ending before the end of today (lib/employeeHome.ts isVisitDueToday)
 --   sla        [[lead_id, status, board_stage, sla_deadline, recycle_count, is_personal_lead, paused_until,
---                last_activity_at, pause_reason, assigned_at, outcome_at, call_count], ...] for every active LEAD
---              lead: "late follow-ups" and "recycle tomorrow" depend on the working calendar and live only in the app
---              (calculateSLAStatus / recyclingTomorrowCutoffFor), so the page runs those same helpers on these fields
---              instead of a second SQL definition.
+--                last_activity_at, pause_reason, assigned_at, outcome_at, call_count, last_call_click_at], ...] for
+--              every active LEAD lead: "calls need a result" (isQueueable + isPendingResult), "late follow-ups" and
+--              "recycle tomorrow" (working calendar: calculateSLAStatus / recyclingTomorrowCutoffFor) live only in the
+--              app, so the page runs those same Employee Home helpers on these fields instead of a second SQL
+--              definition. "Calls need a result" has no age limit (an old call with no result still counts).
 --   lead = the lead id when the count is exactly 1 (for a deep link), otherwise null. Never a customer's name or number.
 --   name = the employee's name (the message greeting). Same lead set as the Employee Home: current_owner_id = the employee, that employee's active assignment, not merged.
 --   * SECURITY DEFINER, search_path pinned, refuses everyone except is_admin() (active admin / super_admin): 42501.
@@ -71,9 +76,10 @@ begin
       select jsonb_agg(jsonb_build_object(
         'employee_id', t.id,
         'name', t.name,
-        'no_result', (select jsonb_build_array(count(*), case when count(*) = 1 then min(m.id::text) end) from mine m
-                      where m.emp = t.id and m.status is distinct from 'JUNK' and m.last_call_click_at is not null
-                        and (m.outcome_at is null or m.outcome_at < m.last_call_click_at)),
+        'not_called_again', (select jsonb_build_array(count(*), case when count(*) = 1 then min(m.id::text) end)
+                      from stuck_leads sl join mine m on m.id = sl.lead_id
+                      where m.emp = t.id and sl.employee_id = t.id
+                        and (m.paused_until is null or m.paused_until <= v_now) and coalesce(m.board_stage, 'LEADS') = 'LEADS'),
         'new_leads', (select jsonb_build_array(count(*), case when count(*) = 1 then min(u.id::text) end) from untouched u where u.emp = t.id and u.lead_type = 'LEAD'),
         'new_data', (select jsonb_build_array(count(*), case when count(*) = 1 then min(u.id::text) end) from untouched u where u.emp = t.id and u.lead_type = 'DATA'),
         'due', (select coalesce(jsonb_agg(m.id order by m.id), '[]'::jsonb) from mine m
@@ -86,7 +92,7 @@ begin
         'visits', (select jsonb_build_array(count(*), case when count(*) = 1 then min(m.id::text) end) from mine m
                    where m.emp = t.id and m.lead_type = 'LEAD' and coalesce(m.board_stage, 'LEADS') = 'VISIT' and m.pause_reason = 'VISIT_LOCK' and m.paused_until < v_end),
         'sla', (select coalesce(jsonb_agg(jsonb_build_array(m.id, m.status, m.board_stage, m.sla_deadline, m.recycle_count, m.is_personal_lead, m.paused_until,
-                        m.last_activity_at, m.pause_reason, m.assigned_at, m.outcome_at, m.call_count) order by m.id), '[]'::jsonb)
+                        m.last_activity_at, m.pause_reason, m.assigned_at, m.outcome_at, m.call_count, m.last_call_click_at) order by m.id), '[]'::jsonb)
                 from mine m where m.emp = t.id and m.lead_type = 'LEAD')
       ) order by t.id)
       from team t), '[]'::jsonb)

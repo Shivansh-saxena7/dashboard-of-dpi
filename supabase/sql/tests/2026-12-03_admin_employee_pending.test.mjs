@@ -34,6 +34,15 @@ create table lead_history (id uuid primary key default gen_random_uuid(), lead_i
   first_whatsapp_at timestamptz, paused_until timestamptz, pause_reason text);
 create table lead_notes (id uuid primary key default gen_random_uuid(), lead_id uuid, employee_id uuid, reminder_at timestamptz);
 grant usage on schema public to anon, authenticated;
+create function is_lead_terminal(p_status text, p_board_stage text) returns boolean language sql immutable as $$
+  select (p_status = 'CONVERTED' and p_board_stage = 'BOOKING') or p_status = 'JUNK'
+$$;
+create view stuck_leads as
+ SELECT l.id AS lead_id, l.name AS lead_name, l.mobile, l.current_owner_id AS employee_id, lh.call_count, lh.last_call_click_at,
+    EXTRACT(day FROM now() - lh.last_call_click_at)::integer AS days_since_last_attempt, lh.id AS lead_history_id
+   FROM leads l
+     JOIN lead_history lh ON lh.lead_id = l.id AND lh.is_active = true
+  WHERE l.lead_type = 'LEAD'::text AND NOT is_lead_terminal(l.status, l.board_stage) AND l.status = 'NOT_CONNECTED'::text AND lh.call_count = 1 AND lh.last_call_click_at IS NOT NULL AND (now() - lh.last_call_click_at) >= '3 days'::interval;
 `);
 const E4 = U("e4"), E6 = U("e6");
 const T = "(((now() at time zone 'Asia/Kolkata')::date)::timestamp at time zone 'Asia/Kolkata')"; // today's IST start
@@ -74,6 +83,14 @@ await db.exec(`insert into lead_notes (lead_id, employee_id, reminder_at) values
 await lead({ owner: U("e3"), hOwner: E4, active: false });
 await lead({ owner: E4, merged: true });
 await lead({ owner: E6 });
+const NC = (o) => lead({ owner: E4, status: "NOT_CONNECTED", calls: 1, firstCall: "now() - interval '5 days'", click: "now() - interval '4 days'", outcome: "now() - interval '4 days'", activity: "now() - interval '4 days'", ...o });
+const A1 = await NC({});
+await NC({ click: "now() - interval '1 day'", outcome: "now() - interval '1 day'", activity: "now() - interval '1 day'" }); // too recent
+await NC({ calls: 2 }); // called again
+await NC({ stage: "FOLLOW_UP" }); // follow-up set since
+await NC({ paused: "now() + interval '1 day'", reason: "SNOOZE" }); // snoozed
+await NC({ merged: true }); // merged
+await NC({ status: "CONNECTED" }); // status changed
 const before = (await db.query("select (select count(*) from leads) + (select count(*) from lead_history) + (select count(*) from lead_notes) n")).rows[0].n;
 
 const ok = [];
@@ -105,7 +122,9 @@ for (const [who, uid] of [["admin", U("a1")], ["super_admin", U("a2")]]) {
   const j = await as(uid);
   eq(`${who}: active employees and team leaders only (no deactivated, no coordinator)`, j.members.map((m) => m.employee_id).sort(), [U("e3"), E4].sort());
   const m = j.members.find((x) => x.employee_id === E4);
-  eq(`${who}: calls need a result (junk and saved excluded), one lead -> its id`, m.no_result, [1, R1]);
+  eq(`${who}: not called again = the Work Report's stuck leads, still the employee's, not paused / moved / merged`, m.not_called_again, [1, A1]);
+  eq(`${who}: no SQL copy of 'calls need a result' (the page uses the Employee Home helpers)`, m.no_result, undefined);
+  eq(`${who}: sla row carries the last Call tap for that`, m.sla.find((r) => r[0] === R1)[12] !== null, true);
   eq(`${who}: new untouched leads (same moment counts, called / later activity do not)`, m.new_leads[0], 2);
   eq(`${who}: more than one -> no id`, m.new_leads[1], null);
   eq(`${who}: new untouched data records`, m.new_data, [1, D1]);
@@ -114,10 +133,10 @@ for (const [who, uid] of [["admin", U("a1")], ["super_admin", U("a2")]]) {
   eq(`${who}: missed yesterday, nothing since`, m.missed, [F2]);
   eq(`${who}: snooze ends within today`, m.snooze, [1, S1]);
   eq(`${who}: visit lock ends before the end of today`, m.visits, [1, V1]);
-  eq(`${who}: sla rows = every active LEAD lead of the employee (not data, not merged, not moved away)`, m.sla.length, 14);
-  eq(`${who}: sla row shape`, m.sla.find((r) => r[0] === N1).length, 12);
+  eq(`${who}: sla rows = every active LEAD lead of the employee (not data, not merged, not moved away)`, m.sla.length, 20);
+  eq(`${who}: sla row shape`, m.sla.find((r) => r[0] === N1).length, 13);
   eq(`${who}: no customer name or number anywhere`, /Fake Customer|900000/.test(JSON.stringify(j)), false);
-  eq(`${who}: team leader with nothing`, j.members.find((x) => x.employee_id === U("e3")).no_result, [0, null]);
+  eq(`${who}: team leader with nothing`, j.members.find((x) => x.employee_id === U("e3")).not_called_again, [0, null]);
 }
 for (const [who, uid] of [["team_leader", "a3"], ["employee", "a4"], ["sales_coordinator", "a5"], ["inactive", "a6"], ["no login", ""]]) {
   await refused(`${who}: refused 42501`, `select set_config('test.uid', '${uid ? U(uid) : ""}', false); set role authenticated; select get_admin_employee_pending()`, "42501");
