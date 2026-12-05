@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { getCurrentUser } from "@/lib/currentUser";
+import { loginPathWithNext } from "@/lib/sessionGuard";
 import Footer from "@/components/Footer";
 
 import Header from "@/components/Header";
@@ -39,7 +40,7 @@ const user = await getCurrentUser();
 
 if(!user){
 
-router.replace("/login");
+router.replace(loginPathWithNext());
 return;
 
 }

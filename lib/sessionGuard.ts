@@ -50,7 +50,17 @@ export function createSessionGuardFetch(baseFetch: typeof fetch, options: Sessio
   };
 }
 
-// Where to go after logging in again: only a path inside this app.
+// Where to go after logging in again (2026-12-03, tightened): only the employee pages a message link can open (/, /leads,
+// /data, with their query), always a same-origin relative path. Anything else (another site, //host, a backslash,
+// spaces or control characters, /login, other pages) gives null and the normal role routing applies.
+export const NEXT_PATHS = ["/", "/leads", "/data"];
 export function safeNextPath(next: string | null | undefined): string | null {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : null;
+  if (!next || !next.startsWith("/") || next.startsWith("//") || /[\\\s\u0000-\u001f]/.test(next)) return null;
+  const path = next.split(/[?#]/)[0];
+  return NEXT_PATHS.includes(path) ? next : null;
+}
+// The login page with ?next= for the page being opened now (only when it is one of NEXT_PATHS, and not plain "/").
+export function loginPathWithNext(loc: { pathname: string; search: string } = window.location): string {
+  const next = safeNextPath(loc.pathname + loc.search);
+  return next && next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login";
 }

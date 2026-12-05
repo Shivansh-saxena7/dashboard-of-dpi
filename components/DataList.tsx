@@ -650,6 +650,16 @@ export default function DataList({ employeeId }: DataListProps) {
 
       {journeyLeadId && <ReassignedJourneySheet leadId={journeyLeadId} onClose={closeJourney} />}
 
+      {/* A link to a record that is no longer this employee's (2026-12-03): say so instead of a blank screen. */}
+      {selectedLeadId && !loading && !selectedLead && !queue && (
+        <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3" role="status" data-testid="stale-lead">
+          <p className="text-sm font-semibold text-amber-900">This lead is no longer assigned to you.</p>
+          <button type="button" onClick={() => setSelectedLeadId(null)} className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-slate-800 shadow-sm" data-testid="stale-lead-go">
+            Go to my data
+          </button>
+        </div>
+      )}
+
       {selectedLead && (
         <DataDetailModal
           // E4: a different lead (queue Next / Skip, Resume here) gets a fresh sheet, so nothing typed carries over.

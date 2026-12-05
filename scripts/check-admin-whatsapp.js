@@ -2,7 +2,9 @@
 // - Messages: counts + links only (never a customer's name or number); English; production links; existing filters.
 // - Numbers: 10 digits starting 6-9 -> 91XXXXXXXXXX; only through the two admin-only functions; never logged.
 // - Only admin pages use it (the admin layout allows only admin / super_admin).
-// - The SQL draft is admin-only, revokes PUBLIC / anon, keeps the numbers table unreadable.
+// - The SQL drafts are admin-only, revoke PUBLIC / anon, keep the numbers table unreadable.
+// - v3 (live counts): a FIXED-DATA test runs lib/pendingGroups.ts against the Employee Home helpers (queueOrder +
+//   homeModel) and the leads-list filters, and fails the build on any difference.
 const fs = require("fs");
 const path = require("path");
 const root = path.join(__dirname, "..");
@@ -15,16 +17,19 @@ const hook = read("lib/useEmployeeWhatsapp.ts");
 const sheet = read("components/WhatsAppSheet.tsx");
 const panel = read("components/NotificationWhatsApp.tsx");
 const nums = read("components/EmployeeWhatsAppNumbers.tsx");
-const all = lib + hook + sheet + panel + nums;
+const groupsSrc = read("lib/pendingGroups.ts");
+const pend = read("lib/useEmployeePending.ts");
+const all = lib + hook + sheet + panel + nums + groupsSrc + pend;
 
-check("messages never use a lead's name or mobile", !/related_lead\b|lead\.name|lead\.mobile|\.mobile\b/.test(lib + panel));
-check("no number in logs", !/console\.(log|info|warn|error)/.test(hook + sheet + panel + nums));
+check("messages never use a lead's name or mobile", !/related_lead\b|lead\.name|lead\.mobile|\.mobile\b/.test(lib + panel + groupsSrc));
+check("no number in logs", !/console\.(log|info|warn|error)/.test(hook + sheet + panel + nums + pend));
 check("no purple / dark mode", !/purple|violet|fuchsia|dark:/.test(all));
-check("database only through the two admin-only functions", !/\.from\(\s*["'`]/.test(all) && hook.includes('rpc("get_admin_employee_whatsapp")') && hook.includes('rpc("set_admin_employee_whatsapp"') && !/setInterval\(/.test(all));
+check("database only through the admin-only functions", !/\.from\(\s*["'`]/.test(all) && hook.includes('rpc("get_admin_employee_whatsapp")') && hook.includes('rpc("set_admin_employee_whatsapp"') && !/setInterval\(/.test(all));
 check("wa.me link + production origin", lib.includes("https://wa.me/${number}?text=${encodeURIComponent(text)}") && lib.includes('APP_ORIGIN = "https://dashboard.divyapadma.com"'));
-for (const f of ["recycling-tomorrow", "pending-result", "reminders-today", "followup-overdue", "visits-today", "snooze-ends-today"]) check(`link uses the existing filter ${f}`, lib.includes(`filter=${f}`));
-const leadList = read("components/LeadList.tsx"), eh = read("lib/employeeHome.ts");
-check("filters still exist in the leads list", leadList.includes('filterParam === "recycling-tomorrow"') && leadList.includes('filterParam === "new"') && ["pending-result", "reminders-today", "followup-overdue", "visits-today", "snooze-ends-today"].every((f) => eh.includes(`"${f}"`)));
+for (const f of ["recycling-tomorrow", "pending-result", "reminders-today", "reminder-overdue", "no-activity", "not-called-again", "visits-today", "snooze-ends-today"]) check(`message link uses the list filter ${f}`, lib.includes(`filter=${f}`));
+const leadList = read("components/LeadList.tsx"), eh = read("lib/employeeHome.ts"), lf = read("lib/leadListFilters.ts");
+check("every message filter exists in the leads list", leadList.includes('filterParam === "recycling-tomorrow"') && leadList.includes('filterParam === "new"') && ["pending-result", "reminders-today", "followup-overdue", "visits-today", "snooze-ends-today"].every((f) => eh.includes(`"${f}"`)) && ["reminder-overdue", "no-activity", "not-called-again"].every((f) => lf.includes(`"${f}"`)) && leadList.includes("extraFilterFromParam(filterParam)") && leadList.includes("extraFilterLeads(result, extraFilter,"));
+check("stale link: a lead that is no longer the employee's says so", leadList.includes("This lead is no longer assigned to you.") && read("components/DataList.tsx").includes("This lead is no longer assigned to you."));
 
 // Only admin pages import it.
 const users = (name) => {
@@ -36,14 +41,12 @@ const users = (name) => {
 check("NotificationWhatsApp only on the admin notifications page", JSON.stringify(users("NotificationWhatsApp")) === JSON.stringify(["app/admin/notifications/page.tsx"]));
 check("EmployeeWhatsAppNumbers only on the admin employees page", JSON.stringify(users("EmployeeWhatsAppNumbers")) === JSON.stringify(["app/admin/employees/page.tsx"]));
 
-// Known answers.
+// Known answers: message format.
 const w = require(path.join(root, "lib/whatsappNotify.ts"));
 const n = (x) => { const r = w.normalizeWhatsApp(x); return r.ok ? r.number : "ERR"; };
 check("number rules", n("9876543210") === "919876543210" && n("+91 98765 43210") === "919876543210" && n("09876543210") === "919876543210" && n("5876543210") === "ERR" && n("987654321") === "ERR" && n("") === "ERR");
-// Branded format (2026-12-03 v2): company heading, 18-char divider, greeting by IST time, "as of" time, one block per
-// kind (emoji + bold heading with count, "Please ..." line, link alone on its own line), sign-off; never "today".
 const T1405 = Date.parse("2026-11-20T14:05:00+05:30"), T0930 = Date.parse("2026-11-20T09:30:00+05:30"), T2010 = Date.parse("2026-11-20T20:10:00+05:30");
-const one = (name, kind, n, lead, now) => w.combinedMessage(name, [{ kind, count: n, leadId: lead }], now);
+const one = (name, kind, cnt, lead, now, dueAt) => w.combinedMessage(name, [{ kind, count: cnt, leadId: lead, dueAt }], now);
 const m = one("Mr. Fake Alpha", "no_result", 2, null, T1405);
 const L = m.split("\n");
 const words = (t) => t.split("\n").filter((l) => !l.startsWith("👉 ")).join("\n");
@@ -52,33 +55,81 @@ check("message: block = bold count heading, Please line, link alone", L[5] === "
 check("message: sign-off last, never 'today' in the words", L[L.length - 1] === "Thank you, DPI CRM 🙏" && L[L.length - 2] === "━".repeat(18) && !/today/i.test(words(m)));
 check("greeting by IST time", one("A", "assigned", 1, "x", T0930).includes("\nGood morning, A 👋\n") && one("A", "assigned", 1, "x", T2010).includes("\nGood evening, A 👋\n") && one("A", "assigned", 1, "x", T0930).includes("as of *9:30 AM*"));
 check("message: one lead opens that lead, singular / plural", one("A", "assigned", 1, "abc", T1405).includes("🆕 *1 new lead*\nPlease call this lead\n👉 https://dashboard.divyapadma.com/leads?openLead=abc") && one("A", "assigned_data", 1, "abc", T1405).includes("👉 https://dashboard.divyapadma.com/data?openLead=abc") && one("A", "assigned", 3, "abc", T1405).includes("🆕 *3 new leads*\nPlease call these leads\n👉 https://dashboard.divyapadma.com/leads?filter=new"));
+check("data block says last 7 days", one("A", "assigned_data", 2, null, T1405).includes("📋 *2 new data records (last 7 days)*"));
+check("follow-up due: one lead shows its reminder time", one("A", "followups_due", 1, "d", T1405, Date.parse("2026-11-20T18:00:00+05:30")).includes("Due at 6:00 PM. Please call on time") && one("A", "followups_due", 2, null, T1405).includes("\nPlease call on time\n"));
 check("count 0 = no message", one("A", "assigned", 0, null, T1405) === "" && w.combinedMessage("A", [{ kind: "assigned", count: 0 }], T1405) === "");
-const c = w.combinedMessage("Fake", [{ kind: "assigned", count: 1, leadId: "x" }, { kind: "no_result", count: 2 }, { kind: "assigned", count: 2 }, { kind: "assigned_data", count: 0 }], T1405);
-check("combined: heading and sign-off once, most urgent first, kinds merged, empty kinds dropped", c.split("Divya Padma Infosystem LLP").length === 2 && c.split("Thank you, DPI CRM").length === 2 && c.indexOf("calls need a result") < c.indexOf("3 new leads") && c.includes("/leads?filter=new") && !c.includes("data record") && !/today/i.test(words(c)));
-const everyKind = ["assigned", "assigned_data", "followups_due", "reminder_overdue", "no_activity", "no_result", "recycle_tomorrow", "recycle_today", "snooze_today", "visits_today", "attention", "leave_approved", "leave_rejected", "general"];
-check("no kind's words say 'today'; every block has a Please line and a link line", everyKind.every((k) => { const b = w.blockFor(k, 2, null); return !/today/i.test(b.heading + b.please) && b.please.startsWith("Please") && b.link.startsWith("https://dashboard.divyapadma.com/"); }));
-// Live counts (v3): every message from get_admin_employee_pending; no notification-based counting left; no fallback.
-const pend = read("lib/useEmployeePending.ts");
-check("live counts: one admin-only call, 8 s timeout, no polling, no table reads", pend.includes('rpc("get_admin_employee_pending").abortSignal(ctrl.signal)') && pend.includes("PENDING_TIMEOUT_MS = 8000") && !/setInterval\(|\.from\(\s*["'`]/.test(pend));
-check("late follow-ups split in two, each lead once, together = the Home's late count; old function = off", pend.includes("const reminderSet = new Set([...m.missed, ...m.reminded]);") && pend.includes("filter((id) => reminderSet.has(id))") && pend.includes("filter((id) => !reminderSet.has(id))") && pend.includes("list.some((m) => !Array.isArray(m.reminded))") && !/followups_late/.test(pend + lib));
+const everyKind = ["assigned", "assigned_data", "followups_due", "reminder_overdue", "no_activity", "not_called_again", "no_result", "recycle_tomorrow", "recycle_today", "snooze_today", "visits_today", "attention", "leave_approved", "leave_rejected", "general"];
+check("no kind's words say 'today'; every block has a link", everyKind.every((k) => { const b = w.blockFor(k, 2, null); return !/today/i.test(b.heading + b.please) && b.link.startsWith("https://dashboard.divyapadma.com/"); }));
 {
-  const r = w.blockFor("reminder_overdue", 2, null), a = w.blockFor("no_activity", 1, "q");
-  check("reminder overdue / no activity blocks", r.emoji === "⚠️" && r.heading === "2 reminders overdue" && r.please === "Please call or set a new reminder" && r.link.endsWith("/leads?filter=followup-overdue") && a.emoji === "⏳" && a.heading === "1 lead with no activity for 3+ days" && a.please === "Please call or update the status" && a.link.endsWith("/leads?openLead=q") && w.blockFor("snooze_today", 1, null).emoji !== "⏳");
-  const c = w.combinedMessage("A", [{ kind: "no_activity", count: 3 }, { kind: "reminder_overdue", count: 2 }, { kind: "no_result", count: 1 }, { kind: "not_called_again", count: 1 }], Date.parse("2026-11-20T14:05:00+05:30"));
-  check("order: calls need a result, reminder overdue, no activity, then the rest", c.indexOf("need a result") < c.indexOf("reminders overdue") && c.indexOf("reminders overdue") < c.indexOf("no activity") && c.indexOf("no activity") < c.indexOf("not called again"));
+  const r = w.blockFor("reminder_overdue", 2, null), a = w.blockFor("no_activity", 1, "q"), nb = w.blockFor("not_called_again", 2, null), nb1 = w.blockFor("not_called_again", 1, "z");
+  check("reminder overdue / no activity / not called again blocks", r.heading === "2 reminders overdue" && r.please === "Please call or set a new reminder" && r.link.endsWith("/leads?filter=reminder-overdue") && a.heading === "1 lead with no activity for 3+ days" && a.please === "Please call or update the status" && a.link.endsWith("/leads?openLead=q") && w.blockFor("no_activity", 2, null).link.endsWith("/leads?filter=no-activity") && nb.please === "These were not connected 3+ days ago. Please call again" && nb.link.endsWith("/leads?filter=not-called-again") && nb1.please === "This lead was not connected 3+ days ago. Please call again" && w.blockFor("snooze_today", 1, null).emoji !== "⏳");
 }
-check("live counts: calls need a result = the Home's pending-result (isQueueable + isPendingResult)", pend.includes("isQueueable(l, now) && isPendingResult(l)"));
-check("live counts: late / recycle tomorrow use the Employee Home helpers", pend.includes("isFollowUpOverdue(l, calendar)") && pend.includes("recyclingTomorrowCutoffFor(l, calendar, now)") && pend.includes('from "@/lib/employeeHome"'));
-check("panel: messages only from live counts, never from notifications; disabled when live counts fail", panel.includes("useEmployeePending()") && panel.includes('"Live counts unavailable. Try again."') && panel.includes('"Nothing pending"') && !/rowCount|employeeGroups|messageFor|kindOf/.test(panel) && !/rowCount|employeeGroups|kindOf|TYPE_KIND/.test(lib));
-const psql = read("supabase/sql/2026-12-03_admin_employee_pending.sql");
-check("pending SQL: not called again = the Work Report's stuck_leads view; no SQL copy of calls need a result; reminded ids", psql.includes("from stuck_leads sl join mine m on m.id = sl.lead_id") && !psql.includes("'no_result'") && psql.includes("'reminded', (select") && psql.includes("lr.r < v_now"));
-const nb = w.blockFor("not_called_again", 2, null), nb1 = w.blockFor("not_called_again", 1, "z");
-check("not called again block", w.NOT_CALLED_AGAIN_DAYS === 3 && nb.emoji === "🔁" && nb.heading === "2 leads not called again" && nb.please === "These were not connected 3+ days ago. Please call again" && nb.link === "https://dashboard.divyapadma.com/leads" && nb1.please === "This lead was not connected 3+ days ago. Please call again" && nb1.link.endsWith("/leads?openLead=z"));
-check("pending SQL draft: admin only, read-only, 5 s, revoke PUBLIC / anon, no customer name / mobile", ["security definer", "set search_path = public", "statement_timeout = '5s'", "public.is_admin()", "errcode = '42501'", "from public;", "from anon;", "to authenticated;", "stable"].every((x) => psql.includes(x)) && !/\bl\.(name|mobile)\b|\b(insert|update|delete)\s/i.test(psql.replace(/--.*$/gm, "")) && !psql.includes("\r"));
 
-// SQL draft.
+// Login redirect: only same-origin employee pages.
+const sg = require(path.join(root, "lib/sessionGuard.ts"));
+check("next: allowed employee pages", sg.safeNextPath("/leads?openLead=1") === "/leads?openLead=1" && sg.safeNextPath("/leads?filter=no-activity") === "/leads?filter=no-activity" && sg.safeNextPath("/data?openLead=2") === "/data?openLead=2" && sg.safeNextPath("/") === "/");
+check("next: everything else blocked", ["//evil.example", "/\\evil.example", "https://evil.example", "http:evil", "/login", "/admin", "/leads\\..", "/leads ?x", "/hr", "", null].every((x) => sg.safeNextPath(x) === null));
+check("next: login link only for the employee pages", sg.loginPathWithNext({ pathname: "/leads", search: "?openLead=7" }) === "/login?next=%2Fleads%3FopenLead%3D7" && sg.loginPathWithNext({ pathname: "/", search: "" }) === "/login" && sg.loginPathWithNext({ pathname: "/admin", search: "" }) === "/login");
+for (const f of ["app/leads/page.tsx", "app/data/page.tsx", "app/page.tsx"]) check(`${f}: logged out -> login with next`, read(f).includes("router.replace(loginPathWithNext());"));
+check("login: next only for the sales employee branch (role routing unchanged)", (read("app/login/page.tsx").match(/safeNextPath\(/g) || []).length === 2 && read("app/login/page.tsx").includes('router.replace("/admin");'));
+
+// Panel: live counts only, leave, pilot, after-hours.
+check("panel: messages only from live counts; off / on leave / nothing pending disable the button", panel.includes("useEmployeePending()") && panel.includes("pendingGroups(m, live.calendar)") && panel.includes('"Live counts unavailable. Try again."') && panel.includes('"Nothing pending"') && panel.includes('ON_LEAVE = "On leave"') && panel.includes("m && !m.on_leave ?") && !/rowCount|employeeGroups|messageFor|kindOf/.test(panel));
+check("panel: queue skips on-leave employees; selected-only pilot; after-hours warning", panel.includes("people.filter((p) => !p.onLeave && (!selectOnly || selected.has(p.id)))") && panel.includes('data-testid="wa-select-only"') && panel.includes('data-testid="wa-after-hours"') && panel.includes("SEND_HOURS = { from: 9, to: 20 }"));
+check("live counts: one admin-only call, 8 s timeout, v3 shape only, no polling", pend.includes('rpc("get_admin_employee_pending").abortSignal(ctrl.signal)') && pend.includes("PENDING_TIMEOUT_MS = 8000") && pend.includes("list.every(isPendingMemberV3)") && !/setInterval\(/.test(pend));
+
+// FIXED-DATA TEST: message blocks vs the Employee Home helpers and the leads-list filters.
+{
+  const pg = require(path.join(root, "lib/pendingGroups.ts"));
+  const ehm = require(path.join(root, "lib/employeeHome.ts"));
+  const hv = require(path.join(root, "lib/homeV3.ts"));
+  const llf = require(path.join(root, "lib/leadListFilters.ts"));
+  // relative to the real clock: the Employee Home helpers read Date.now() themselves
+  const NOW = Date.now(), D = 86400e3, M = 60000;
+  const iso = (t) => new Date(t).toISOString();
+  // [id, status, stage, sla_deadline, recycle_count, personal, paused_until, last_activity, pause_reason, assigned, outcome, call_count, last_click, first_call, first_whatsapp]
+  const v = (o, k, d) => (k in o ? o[k] : d); // an explicit null stays null
+  const row = (id, o) => [id, v(o, "status", "CONNECTED"), v(o, "stage", "FOLLOW_UP"), v(o, "sla", null), 0, false, v(o, "paused", null), v(o, "act", iso(NOW - 60 * M)), v(o, "reason", null), v(o, "asg", iso(NOW - 10 * D)), v(o, "out", iso(NOW - 60 * M)), v(o, "calls", 1), v(o, "click", null), v(o, "first", o.calls === 0 ? null : iso(NOW - 9 * D)), null];
+  const sla = [
+    row("p-old", { click: iso(NOW - 2 * 3600e3), out: iso(NOW - 3 * 3600e3) }), // calls need a result
+    row("p-new", { click: iso(NOW - 10 * M), out: iso(NOW - 3 * 3600e3) }), // inside the 30-minute grace
+    row("p-late", { click: iso(NOW - 2 * 3600e3), out: iso(NOW - 6 * D), act: iso(NOW - 6 * D) }), // pending + late (dedupe)
+    row("o-rem", { act: iso(NOW - 6 * D), out: iso(NOW - 6 * D) }), // late, latest reminder past
+    row("o-miss", { act: iso(NOW - 6 * D), out: iso(NOW - 6 * D) }), // late, missed yesterday
+    row("o-none", { act: iso(NOW - 6 * D), out: iso(NOW - 6 * D) }), // late, no reminder
+    row("due", { act: iso(NOW - 60 * M) }), // reminder today
+    row("nca", { status: "NOT_CONNECTED", stage: "LEADS", calls: 1, click: iso(NOW - 4 * D), out: iso(NOW - 4 * D), act: iso(NOW - 4 * D) }), // not called again
+    row("new1", { status: "NEW", stage: "LEADS", calls: 0, out: null, act: null, asg: iso(NOW - 2 * 3600e3), sla: iso(NOW + 5 * 3600e3) }), // untouched new
+    row("snz", { reason: "SNOOZE", paused: iso(NOW + 3 * 3600e3), act: iso(NOW - D) })
+  ];
+  const member = { employee_id: "e", name: "A", on_leave: false, not_called_again: ["nca"], new_data: ["d1", "d2"], due: [["due", iso(NOW + 4 * 3600e3)]], missed: ["o-miss"], reminded: ["o-rem", "o-miss"], snooze: ["snz"], visits: [], sla };
+  const cal = require(path.join(root, "lib/workingCalendar.ts")).parseWorkingCalendar({ timers_enabled: true, ranges: [] });
+  const raw = pg.rawSets(member, cal, NOW);
+  const leads = sla.map(pg.slaLead);
+  const ctx = { calendar: cal, reminders: new Map([["due", NOW + 4 * 3600e3]]), missed: new Map([["o-miss", NOW]]), now: NOW };
+  const home = hv.homeModel(ehm.queueOrder(leads, ctx), ctx.reminders, ctx.missed, cal, NOW);
+  const homeResults = home.steps.find((s) => s.key === "results").count;
+  check("fixed data: calls need a result (before grace) = the Home's", raw.pendingAll.length === homeResults && raw.pendingAll.length === 3);
+  check("fixed data: 30-minute grace leaves out the fresh call", raw.no_result.length === 2 && !raw.no_result.includes("p-new"));
+  check("fixed data: late = the Home's late; split = reminder overdue + no activity", raw.late.length === home.late.length && raw.reminder_overdue.length + raw.no_activity.length === raw.late.length && raw.reminder_overdue.includes("o-rem") && raw.reminder_overdue.includes("o-miss") && raw.no_activity.includes("o-none"));
+  check("fixed data: new leads = the Home's New", raw.assigned.length === home.newCount && raw.assigned.includes("new1"));
+  const lctx = { calendar: cal, missed: ctx.missed, reminded: new Set(member.reminded), now: NOW };
+  check("fixed data: list count = block count (reminder-overdue, no-activity, not-called-again)", llf.extraFilterLeads(leads, "reminder-overdue", lctx).length === raw.reminder_overdue.length && llf.extraFilterLeads(leads, "no-activity", lctx).length === raw.no_activity.length && JSON.stringify(llf.extraFilterLeads(leads, "not-called-again", lctx).map((l) => l.id)) === JSON.stringify(member.not_called_again));
+  const groups = pg.pendingGroups(member, cal, NOW);
+  const ids = groups.reduce((s, g) => s + g.count, 0);
+  const union = new Set(pg.PRIORITY.flatMap((k) => raw[k] || []));
+  check("fixed data: each lead in one block only; total = distinct leads", ids === union.size && groups.find((g) => g.kind === "no_result").count === 2 && groups.find((g) => g.kind === "no_activity").count === 2 && !groups.find((g) => g.kind === "not_called_again"));
+  check("fixed data: priority order and due time", JSON.stringify(groups.map((g) => g.kind)) === JSON.stringify(["no_result", "reminder_overdue", "no_activity", "followups_due", "snooze_today", "assigned", "assigned_data"]) && groups.find((g) => g.kind === "followups_due").dueAt === NOW + 4 * 3600e3);
+  const msg = w.combinedMessage("A", groups, NOW);
+  check("fixed data: message has no customer detail and no 'today'", !/today/i.test(words(msg)) && !/\d{10}/.test(msg.replace(/https?:\S+/g, "")));
+}
+
+// SQL drafts.
+const psql = read("supabase/sql/2026-12-03_admin_employee_pending.sql");
+check("pending SQL: stuck_leads rule, reminded, due times, data last 7 days, visits still running today, on_leave, ids only", psql.includes("from stuck_leads sl join mine m on m.id = sl.lead_id") && psql.includes("lr.r < v_now") && psql.includes("jsonb_build_array(m.id, rem.r)") && psql.includes("m.assigned_at >= v_now - interval '7 days'") && psql.includes("m.paused_until >= v_now and m.paused_until < v_end") && psql.includes("'on_leave', exists") && !psql.includes("'no_result'") && !psql.includes("'new_leads'"));
+check("pending SQL draft: admin only, read-only, 5 s, revoke PUBLIC / anon, no customer name / mobile", ["security definer", "set search_path = public", "statement_timeout = '5s'", "public.is_admin()", "errcode = '42501'", "from public;", "from anon;", "to authenticated;", "stable"].every((x) => psql.includes(x)) && !/\bl\.(name|mobile)\b|\b(insert|update|delete)\s/i.test(psql.replace(/--.*$/gm, "")) && !psql.includes("\r"));
 const sql = read("supabase/sql/2026-12-03_employee_whatsapp.sql");
-check("SQL: admin only, 5 s, revoke PUBLIC / anon, table unreadable, number rule", ["security definer", "set search_path = public", "statement_timeout = '5s'", "public.is_admin()", "errcode = '42501'", "from public;", "from anon;", "to authenticated;", "enable row level security", "revoke all on table public.employee_whatsapp from public, anon, authenticated", "^91[6-9][0-9]{9}$"].every((x) => sql.includes(x)) && !sql.includes("\r"));
+check("numbers SQL: admin only, 5 s, revoke PUBLIC / anon, table unreadable, number rule", ["security definer", "set search_path = public", "statement_timeout = '5s'", "public.is_admin()", "errcode = '42501'", "from public;", "from anon;", "to authenticated;", "enable row level security", "revoke all on table public.employee_whatsapp from public, anon, authenticated", "^91[6-9][0-9]{9}$"].every((x) => sql.includes(x)) && !sql.includes("\r"));
 
 if (problems.length) {
   console.error("check-admin-whatsapp FAILED:\n  " + problems.join("\n  "));

@@ -33,6 +33,7 @@ create table lead_history (id uuid primary key default gen_random_uuid(), lead_i
   last_call_click_at timestamptz, outcome_at timestamptz, last_activity_at timestamptz, call_count int default 0, first_call_at timestamptz,
   first_whatsapp_at timestamptz, paused_until timestamptz, pause_reason text);
 create table lead_notes (id uuid primary key default gen_random_uuid(), lead_id uuid, employee_id uuid, reminder_at timestamptz);
+create table employee_leave_periods (id uuid primary key default gen_random_uuid(), employee_id uuid, start_date date, end_date date);
 grant usage on schema public to anon, authenticated;
 create function is_lead_terminal(p_status text, p_board_stage text) returns boolean language sql immutable as $$
   select (p_status = 'CONVERTED' and p_board_stage = 'BOOKING') or p_status = 'JUNK'
@@ -65,6 +66,7 @@ await lead({ owner: E4, calls: 1, firstCall: "now() - interval '30 minutes'", st
 await lead({ owner: E4, activity: "now() - interval '10 minutes'" });
 // data: 1 untouched
 const D1 = await lead({ owner: E4, type: "DATA" });
+await lead({ owner: E4, type: "DATA", assigned: "now() - interval '10 days'" }); // old backlog: left out
 // no result: tapped with no result (1), tapped then result (not), junk tapped (not)
 const R1 = await lead({ owner: E4, status: "CONNECTED", stage: "FOLLOW_UP", calls: 1, firstCall: "now() - interval '1 hour'", click: "now() - interval '20 minutes'", outcome: "now() - interval '2 hours'", activity: "now() - interval '20 minutes'" });
 await lead({ owner: E4, status: "CONNECTED", stage: "FOLLOW_UP", calls: 1, firstCall: "now() - interval '1 hour'", click: "now() - interval '20 minutes'", outcome: "now() - interval '10 minutes'", activity: "now() - interval '10 minutes'" });
@@ -72,6 +74,7 @@ await lead({ owner: E4, status: "JUNK", calls: 1, firstCall: "now() - interval '
 // snooze ending today (1) and tomorrow (not); visit lock ending today (1) and in 3 days (not)
 const S1 = await lead({ owner: E4, status: "CONNECTED", stage: "FOLLOW_UP", calls: 1, firstCall: "now() - interval '3 days'", outcome: "now() - interval '3 days'", activity: "now() - interval '3 days'", paused: `${T} + interval '20 hours'`, reason: "SNOOZE" });
 await lead({ owner: E4, status: "CONNECTED", stage: "FOLLOW_UP", calls: 1, firstCall: "now() - interval '3 days'", outcome: "now() - interval '3 days'", activity: "now() - interval '3 days'", paused: `${T} + interval '30 hours'`, reason: "SNOOZE" });
+await lead({ owner: E4, status: "CONNECTED", stage: "VISIT", calls: 1, firstCall: "now() - interval '3 days'", outcome: "now() - interval '3 days'", activity: "now() - interval '3 days'", paused: "now() - interval '1 minute'", reason: "VISIT_LOCK" }); // lock already ended
 const V1 = await lead({ owner: E4, status: "CONNECTED", stage: "VISIT", calls: 1, firstCall: "now() - interval '3 days'", outcome: "now() - interval '3 days'", activity: "now() - interval '3 days'", paused: `${T} + interval '23 hours'`, reason: "VISIT_LOCK" });
 await lead({ owner: E4, status: "CONNECTED", stage: "VISIT", calls: 1, firstCall: "now() - interval '3 days'", outcome: "now() - interval '3 days'", activity: "now() - interval '3 days'", paused: `${T} + interval '3 days'`, reason: "VISIT_LOCK" });
 // reminders: today on F1 (due), yesterday on F2 with nothing since (missed), yesterday on F3 with activity after (not)
@@ -91,6 +94,7 @@ await NC({ stage: "FOLLOW_UP" }); // follow-up set since
 await NC({ paused: "now() + interval '1 day'", reason: "SNOOZE" }); // snoozed
 await NC({ merged: true }); // merged
 await NC({ status: "CONNECTED" }); // status changed
+await db.exec(`insert into employee_leave_periods (employee_id, start_date, end_date) values ('${U("e3")}', (now() at time zone 'Asia/Kolkata')::date - 1, null), ('${E4}', (now() at time zone 'Asia/Kolkata')::date - 9, (now() at time zone 'Asia/Kolkata')::date - 2)`);
 const before = (await db.query("select (select count(*) from leads) + (select count(*) from lead_history) + (select count(*) from lead_notes) n")).rows[0].n;
 
 const ok = [];
@@ -122,22 +126,22 @@ for (const [who, uid] of [["admin", U("a1")], ["super_admin", U("a2")]]) {
   const j = await as(uid);
   eq(`${who}: active employees and team leaders only (no deactivated, no coordinator)`, j.members.map((m) => m.employee_id).sort(), [U("e3"), E4].sort());
   const m = j.members.find((x) => x.employee_id === E4);
-  eq(`${who}: not called again = the Work Report's stuck leads, still the employee's, not paused / moved / merged`, m.not_called_again, [1, A1]);
+  eq(`${who}: not called again = the Work Report's stuck leads, still the employee's, not paused / moved / merged`, m.not_called_again, [A1]);
   eq(`${who}: no SQL copy of 'calls need a result' (the page uses the Employee Home helpers)`, m.no_result, undefined);
   eq(`${who}: sla row carries the last Call tap for that`, m.sla.find((r) => r[0] === R1)[12] !== null, true);
-  eq(`${who}: new untouched leads (same moment counts, called / later activity do not)`, m.new_leads[0], 2);
-  eq(`${who}: more than one -> no id`, m.new_leads[1], null);
-  eq(`${who}: new untouched data records`, m.new_data, [1, D1]);
-  eq(`${who}: reminders due in today's IST day`, m.due, [F1]);
+  eq(`${who}: new leads come from the page (Employee Home queue), not SQL`, m.new_leads, undefined);
+  eq(`${who}: new untouched data records of the last 7 days only`, m.new_data, [D1]);
+  eq(`${who}: reminders due in today's IST day, with the reminder time`, [m.due.length, m.due[0][0], typeof m.due[0][1]], [1, F1, "string"]);
+  eq(`${who}: on leave (approved leave covering today)`, [m.on_leave, j.members.find((x) => x.employee_id === U("e3")).on_leave], [false, true]);
   eq(`${who}: employee name for the greeting`, m.name, "Fake One");
   eq(`${who}: missed yesterday, nothing since`, m.missed, [F2]);
   eq(`${who}: reminded = latest reminder already past (F2, F3), never a lead without a reminder`, [m.reminded.includes(F2), m.reminded.includes(F3), m.reminded.includes(N1), m.reminded.includes(R1)], [true, true, false, false]);
-  eq(`${who}: snooze ends within today`, m.snooze, [1, S1]);
-  eq(`${who}: visit lock ends before the end of today`, m.visits, [1, V1]);
-  eq(`${who}: sla rows = every active LEAD lead of the employee (not data, not merged, not moved away)`, m.sla.length, 20);
-  eq(`${who}: sla row shape`, m.sla.find((r) => r[0] === N1).length, 13);
+  eq(`${who}: snooze ends within today`, m.snooze, [S1]);
+  eq(`${who}: visit lock still running and ending today (ended / later locks left out)`, m.visits, [V1]);
+  eq(`${who}: sla rows = every active LEAD lead of the employee (not data, not merged, not moved away)`, m.sla.length, 21);
+  eq(`${who}: sla row shape`, m.sla.find((r) => r[0] === N1).length, 15);
   eq(`${who}: no customer name or number anywhere`, /Fake Customer|900000/.test(JSON.stringify(j)), false);
-  eq(`${who}: team leader with nothing`, j.members.find((x) => x.employee_id === U("e3")).not_called_again, [0, null]);
+  eq(`${who}: team leader with nothing`, j.members.find((x) => x.employee_id === U("e3")).not_called_again, []);
 }
 for (const [who, uid] of [["team_leader", "a3"], ["employee", "a4"], ["sales_coordinator", "a5"], ["inactive", "a6"], ["no login", ""]]) {
   await refused(`${who}: refused 42501`, `select set_config('test.uid', '${uid ? U(uid) : ""}', false); set role authenticated; select get_admin_employee_pending()`, "42501");

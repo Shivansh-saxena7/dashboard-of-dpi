@@ -108,13 +108,15 @@ const ROWS = [
   { id: 105, employee_id: E_C, employee_name: "Fake Gamma Person", type: "LEAD_REMINDER", title: "Reminder", message: "Call back", created_at: at(45), is_read: false, related_lead_id: null }
 ];
 // "calls need a result" comes from the sla rows (the page runs the Employee Home helpers): a lead called after its last result.
-const pendingRow = (id: string) => [id, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 60 * MIN), null, iso(NOW - 2880 * MIN), iso(NOW - 180 * MIN), 1, iso(NOW - 60 * MIN)];
+const pendingRow = (id: string) => [id, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 60 * MIN), null, iso(NOW - 2880 * MIN), iso(NOW - 180 * MIN), 1, iso(NOW - 60 * MIN), iso(NOW - 2880 * MIN), null];
+// an untouched new lead the Employee Home queue calls "New"
+const newRow = (id: string) => [id, "NEW", "LEADS", iso(NOW + 300 * MIN), 0, false, null, null, null, iso(NOW - 120 * MIN), null, 0, null, null, null];
 const member = (id: string, name: string, o: Record<string, unknown> = {}) => ({
-  employee_id: id, name, not_called_again: [0, null], new_leads: [0, null], new_data: [0, null], due: [], missed: [], reminded: [], snooze: [0, null], visits: [0, null], sla: [] as unknown[], ...o
+  employee_id: id, name, on_leave: false, not_called_again: [] as string[], new_data: [] as string[], due: [] as unknown[], missed: [] as string[], reminded: [] as string[], snooze: [] as string[], visits: [] as string[], sla: [] as unknown[], ...o
 });
 const LIVE = [
-  member(E_A, "Fake Alpha Person", { new_leads: [1, LEAD], not_called_again: [2, null], sla: [pendingRow("77777777-7777-4777-8777-777777777771"), pendingRow("77777777-7777-4777-8777-777777777772")] }),
-  member(E_B, "Fake Beta Person", { new_data: [1, DATA] }),
+  member(E_A, "Fake Alpha Person", { not_called_again: ["99999999-9999-4999-8999-999999999991", "99999999-9999-4999-8999-999999999992"], sla: [pendingRow("77777777-7777-4777-8777-777777777771"), pendingRow("77777777-7777-4777-8777-777777777772"), newRow(LEAD)] }),
+  member(E_B, "Fake Beta Person", { new_data: [DATA] }),
   member(E_C, "Fake Gamma Person")
 ];
 async function waMocks(context: BrowserContext, mode: "ok" | "missing" | "live-off", numbers: Record<string, string> = { [E_A]: "919876543210" }, live: unknown[] = LIVE, rows: unknown[] = ROWS) {
@@ -156,7 +158,7 @@ test("WhatsApp: a row opens the employee's LIVE message (not the notification's 
   const lines = text.split("\n");
   expect(lines.slice(0, 5)).toEqual(["🏡 *Divya Padma Infosystem LLP*", DIV, "Good afternoon, Fake 👋", "Your pending work as of *2:00 PM*", ""]);
   expect(lines.slice(5, 9)).toEqual(["📞 *2 calls need a result*", "Please save the result", "👉 https://dashboard.divyapadma.com/leads?filter=pending-result", ""]);
-  expect(lines.slice(9, 13)).toEqual(["🔁 *2 leads not called again*", "These were not connected 3+ days ago. Please call again", "👉 https://dashboard.divyapadma.com/leads", ""]);
+  expect(lines.slice(9, 13)).toEqual(["🔁 *2 leads not called again*", "These were not connected 3+ days ago. Please call again", "👉 https://dashboard.divyapadma.com/leads?filter=not-called-again", ""]);
   expect(lines.slice(13, 16)).toEqual(["🆕 *1 new lead*", "Please call this lead", `👉 https://dashboard.divyapadma.com/leads?openLead=${LEAD}`]);
   expect(lines.slice(-2)).toEqual([DIV, "Thank you, DPI CRM 🙏"]);
   expect(text).not.toContain("5 leads"); // nothing from the notification's own text
@@ -194,7 +196,7 @@ test("WhatsApp: no number -> Add number; a wrong number shows a clear error; a r
   await expect(sheet.getByTestId("wa-number")).toHaveText("+91 70000 11111");
   expect(sets).toEqual([{ p_items: [{ employee_id: E_B, number: "917000011111" }] }]);
   const t = await sheet.getByTestId("wa-text").inputValue();
-  expect(t).toContain(`📋 *1 new data record*\nPlease start calling\n👉 https://dashboard.divyapadma.com/data?openLead=${DATA}`);
+  expect(t).toContain(`📋 *1 new data record (last 7 days)*\nPlease start calling\n👉 https://dashboard.divyapadma.com/data?openLead=${DATA}`);
   expect(t).not.toContain("recycle"); // the row was about recycling; the live counts say nothing recycles
 });
 
@@ -269,7 +271,7 @@ test("layout: employee chips wrap (no side scroll, no cut names), Start queue fu
   await setup(context, page);
   const ids = Array.from({ length: 9 }, (_, i) => `44444444-4444-4444-8444-44444444440${i}`);
   const names = ids.map((_, i) => (i % 3 === 0 ? `Fake Very Long Employee Name Number ${i} For Wrapping Checks` : `Fake Person ${i}`));
-  await waMocks(context, "ok", { [ids[0]]: "919876543210" }, ids.map((id, i) => member(id, names[i], { not_called_again: [i + 1, null] })),
+  await waMocks(context, "ok", { [ids[0]]: "919876543210" }, ids.map((id, i) => member(id, names[i], { not_called_again: Array.from({ length: i + 1 }, (_, k) => `${id}-${k}`) })),
     ids.map((id, i) => ({ id: 500 + i, employee_id: id, employee_name: names[i], type: "CALL_OUTCOME_MISSING", title: "Result missing", message: "Save the result", created_at: at(5 + i), is_read: false, related_lead_id: null })));
   await page.goto("/admin/notifications");
   await expect(page.getByTestId("wa-chips")).toBeVisible();
@@ -322,15 +324,16 @@ test("layout: Employees page WhatsApp numbers card - no cut names or buttons at 
 
 test("late follow-ups in two blocks: reminder overdue vs no activity for 3+ days; each lead once; together = the Home's late count", async ({ page, context }) => {
   await setup(context, page);
-  // three leads with no activity for 6 days (the Home calls all three "late"): one missed yesterday, one with an older
+  // three leads with no activity for 4 days (the Home calls all three "late"): one missed yesterday, one with an older
   // reminder that has passed, one with no reminder at all
-  const stale = (id: string) => [id, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 6 * 86400e3), null, iso(NOW - 9 * 86400e3), iso(NOW - 6 * 86400e3), 1, iso(NOW - 6 * 86400e3 - 60000)];
+  // 4 days without activity: late (3+ working days), not yet recycling tomorrow (6), so the late split shows
+  const stale = (id: string) => [id, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 4 * 86400e3), null, iso(NOW - 9 * 86400e3), iso(NOW - 4 * 86400e3), 1, iso(NOW - 4 * 86400e3 - 60000), iso(NOW - 8 * 86400e3), null];
   const L1 = "88888888-8888-4888-8888-888888888881", L2 = "88888888-8888-4888-8888-888888888882", L3 = "88888888-8888-4888-8888-888888888883";
   await waMocks(context, "ok", { [E_A]: "919876543210" }, [member(E_A, "Fake Alpha Person", { sla: [stale(L1), stale(L2), stale(L3)], missed: [L1], reminded: [L1, L2] }), member(E_B, "Fake Beta Person"), member(E_C, "Fake Gamma Person")]);
   await page.goto("/admin/notifications");
   await page.getByTestId("wa-btn-101").click();
   const t = await page.getByTestId("wa-sheet").getByTestId("wa-text").inputValue();
-  expect(t).toContain("⚠️ *2 reminders overdue*\nPlease call or set a new reminder\n👉 https://dashboard.divyapadma.com/leads?filter=followup-overdue\n");
+  expect(t).toContain("⚠️ *2 reminders overdue*\nPlease call or set a new reminder\n👉 https://dashboard.divyapadma.com/leads?filter=reminder-overdue\n");
   expect(t).toContain(`⏳ *1 lead with no activity for 3+ days*\nPlease call or update the status\n👉 https://dashboard.divyapadma.com/leads?openLead=${L3}`);
   expect(t.indexOf("reminders overdue")).toBeLessThan(t.indexOf("no activity"));
   expect(t).not.toContain("follow-ups late");
@@ -341,11 +344,141 @@ test("late follow-ups in two blocks: reminder overdue vs no activity for 3+ days
   await expect(page.getByTestId(`wa-all-${E_A}`)).toContainText(String(sum));
 });
 
-test("an older function without the reminder split -> buttons off, no message", async ({ page, context }) => {
+test("an older function (without the v3 lists) -> buttons off, no message", async ({ page, context }) => {
   await setup(context, page);
-  const old = LIVE.map((m) => { const c = { ...m } as Record<string, unknown>; delete c.reminded; return c; });
+  const old = LIVE.map((m) => { const c = { ...m } as Record<string, unknown>; delete c.on_leave; return c; });
   await waMocks(context, "ok", { [E_A]: "919876543210" }, old);
   await page.goto("/admin/notifications");
   await expect(page.getByTestId("wa-bar-off")).toContainText("Live counts unavailable. Try again.");
   await expect(page.getByTestId("wa-btn-101")).toBeDisabled();
+});
+
+// ---- v3: leave, pilot selection, after-hours, due time, grace ----
+test("leave: an employee on leave gets no message ('On leave'), and the queue skips them", async ({ page, context }) => {
+  await setup(context, page);
+  await waMocks(context, "ok", { [E_A]: "919876543210", [E_B]: "917000011111" }, [{ ...LIVE[0], on_leave: true }, LIVE[1], LIVE[2]]);
+  await page.goto("/admin/notifications");
+  await expect(page.getByTestId("wa-btn-101")).toHaveText(/On leave/);
+  await expect(page.getByTestId("wa-btn-101")).toBeDisabled();
+  await expect(page.getByTestId(`wa-leave-${E_A}`)).toHaveText("On leave");
+  await expect(page.getByTestId(`wa-all-${E_A}`)).toBeDisabled();
+  await expect(page.getByTestId("wa-queue-start")).toHaveText(/Start queue \(1\)/);
+  await page.getByTestId("wa-queue-start").click();
+  await expect(page.getByTestId("wa-sheet").getByTestId("wa-name")).toHaveText("Fake Beta Person");
+});
+
+test("pilot: 'Selected employees only' queues just the chips picked", async ({ page, context }, info) => {
+  await setup(context, page);
+  await waMocks(context, "ok", { [E_A]: "919876543210", [E_B]: "917000011111" });
+  await page.goto("/admin/notifications");
+  await expect(page.getByTestId("wa-after-hours")).toHaveCount(0); // 2:00 PM is inside working hours
+  await page.getByTestId("wa-select-only").check();
+  await expect(page.getByTestId("wa-queue-start")).toHaveText(/Start queue \(0\)/);
+  await page.getByTestId(`wa-all-${E_B}`).click(); // selects, does not open
+  await expect(page.getByTestId("wa-sheet")).toHaveCount(0);
+  await expect(page.getByTestId(`wa-all-${E_B}`)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("wa-queue-start")).toHaveText(/Start queue \(1\)/);
+  await page.screenshot({ path: `${WSHOTS}/pilot-${info.project.name}.png` });
+  await page.getByTestId("wa-queue-start").click();
+  await expect(page.getByTestId("wa-sheet").getByTestId("wa-name")).toHaveText("Fake Beta Person");
+  await expect(page.getByTestId("wa-sheet").getByTestId("wa-next")).toHaveCount(0);
+});
+
+test("after hours: a warning before sending", async ({ page, context }) => {
+  await setup(context, page);
+  await page.clock.setFixedTime(new Date(Date.parse("2026-11-20T21:15:00+05:30")));
+  await waMocks(context, "ok");
+  await page.goto("/admin/notifications");
+  await expect(page.getByTestId("wa-after-hours")).toContainText("outside working hours");
+});
+
+test("follow-up due shows the reminder time; a call under 30 minutes old is not 'needs a result' yet", async ({ page, context }) => {
+  await setup(context, page);
+  const DUE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", FRESH = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+  const fresh = [FRESH, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 10 * MIN), null, iso(NOW - 2880 * MIN), iso(NOW - 180 * MIN), 1, iso(NOW - 10 * MIN), iso(NOW - 2880 * MIN), null];
+  const due = [DUE, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 60 * MIN), null, iso(NOW - 2880 * MIN), iso(NOW - 60 * MIN), 1, iso(NOW - 70 * MIN), iso(NOW - 2880 * MIN), null];
+  await waMocks(context, "ok", { [E_A]: "919876543210" }, [member(E_A, "Fake Alpha Person", { sla: [fresh, due], due: [[DUE, iso(Date.parse("2026-11-20T18:00:00+05:30"))]] }), member(E_B, "Fake Beta Person"), member(E_C, "Fake Gamma Person")]);
+  await page.goto("/admin/notifications");
+  await page.getByTestId("wa-btn-101").click();
+  const t = await page.getByTestId("wa-sheet").getByTestId("wa-text").inputValue();
+  expect(t).toContain(`⏰ *1 follow-up due*\nDue at 6:00 PM. Please call on time\n👉 https://dashboard.divyapadma.com/leads?openLead=${DUE}`);
+  expect(t).not.toContain("need a result"); // the 10-minute-old call is inside the grace
+});
+
+// ---- employee side: list filters for the message links, stale links, login redirect ----
+const DAYMS = 86400e3;
+function shapeForLinks(st: MockState) {
+  const now = Date.now();
+  const set = (n: number, status: string, stage: string, lastMs: number, calls = 1) => {
+    const lead = st.leads[n - 1];
+    const h = lead.lead_history[0] as Record<string, unknown>;
+    lead.status = status;
+    lead.board_stage = stage;
+    h.call_count = calls;
+    h.first_call_at = new Date(lastMs - 60000).toISOString();
+    h.last_call_click_at = new Date(lastMs - 60000).toISOString();
+    h.outcome_at = new Date(lastMs).toISOString();
+    h.last_activity_at = new Date(lastMs).toISOString();
+  };
+  set(1, "CONNECTED", "FOLLOW_UP", now - 6 * DAYMS); // late, its reminder is past -> reminder overdue
+  set(2, "CONNECTED", "FOLLOW_UP", now - 6 * DAYMS); // late, no reminder -> no activity
+  set(3, "NOT_CONNECTED", "LEADS", now - 4 * DAYMS); // called once, not connected, 4 days ago -> not called again
+  st.reminders = [{ lead_id: "lead-01", reminder_at: new Date(now - 2 * DAYMS).toISOString() }];
+}
+for (const [flt, expectIds, notIds] of [["reminder-overdue", ["lead-01"], ["lead-02"]], ["no-activity", ["lead-02"], ["lead-01"]], ["not-called-again", ["lead-03"], ["lead-01", "lead-02"]]] as const) {
+  test(`leads list ?filter=${flt} shows exactly the message's leads`, async ({ page, context }) => {
+    const st = await mockSupabase(context);
+    shapeForLinks(st);
+    await page.goto(`/leads?filter=${flt}`);
+    await expect(page.getByTestId("extra-filter-chip")).toBeVisible();
+    for (const id of expectIds) await expect(page.locator(`#lead-card-${id}`)).toBeVisible();
+    for (const id of notIds) await expect(page.locator(`#lead-card-${id}`)).toHaveCount(0);
+    await expect(page.getByTestId("extra-filter-chip")).not.toContainText("loading");
+  });
+}
+
+test("stale link: a lead that is no longer the employee's says so, with a way back", async ({ page, context }) => {
+  await mockSupabase(context);
+  await page.goto("/leads?openLead=no-longer-mine");
+  await expect(page.getByTestId("stale-lead")).toContainText("This lead is no longer assigned to you.");
+  await page.getByTestId("stale-lead-go").click();
+  await expect(page.getByTestId("stale-lead")).toHaveCount(0);
+});
+
+async function loggedOut(context: BrowserContext) {
+  // the session is only kept once the test "logs in" (sets __keep); until then every page starts logged out
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("__keep")) localStorage.removeItem("sb-fake-supabase-auth-token");
+    } catch {
+      /* ignore */
+    }
+  });
+}
+test("login redirect: a logged-out employee opening a message link lands on that page after login", async ({ page, context }) => {
+  await mockSupabase(context);
+  await loggedOut(context);
+  await page.goto("/leads?openLead=lead-01");
+  await page.waitForURL(/\/login\?next=/);
+  expect(decodeURIComponent(new URL(page.url()).searchParams.get("next") ?? "")).toBe("/leads?openLead=lead-01");
+  await page.evaluate(() => localStorage.setItem("__keep", "1"));
+  await page.reload(); // logged in again (the mock session is back): the login page sends the employee on
+  await page.waitForURL(/\/leads/);
+  await expect(page.locator("#lead-card-lead-01")).toBeVisible();
+});
+
+test("login redirect: an admin keeps the admin routing; a bad next value is ignored", async ({ page, context }) => {
+  const st = await mockSupabase(context);
+  st.employee.role = "admin";
+  await page.goto("/login?next=%2Fleads%3FopenLead%3Dlead-01");
+  await page.waitForURL(/\/admin/);
+  const st2 = st;
+  st2.employee.role = "employee";
+  for (const bad of ["//evil.example/leads", "/\\evil.example", "https://evil.example", "/admin"]) {
+    await page.goto(`/login?next=${encodeURIComponent(bad)}`);
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    const u = new URL(page.url());
+    expect(u.host).toBe("localhost:" + u.port);
+    expect(u.pathname === "/" || u.pathname === "/leads").toBe(true);
+  }
 });

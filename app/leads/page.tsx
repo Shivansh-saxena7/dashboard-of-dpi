@@ -9,6 +9,7 @@ import EmployeeTabBar from "@/components/EmployeeTabBar";
 import StartShiftCard from "@/components/StartShiftCard";
 import LeadList from "@/components/LeadList";
 import { getCurrentUser } from "@/lib/currentUser";
+import { loginPathWithNext } from "@/lib/sessionGuard";
 
 // New V2 route — deliberately its own page rather than folded into
 // app/page.tsx (V1's employee dashboard), so V1 stays untouched. No
@@ -29,7 +30,7 @@ export default function LeadsPage() {
       const user = await getCurrentUser();
 
       if (!user) {
-        router.replace("/login");
+        router.replace(loginPathWithNext());
         return;
       }
 

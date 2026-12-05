@@ -31,9 +31,9 @@ const LIST: Record<WaKind, string> = {
   assigned: "/leads?filter=new",
   assigned_data: "/data",
   followups_due: "/leads?filter=reminders-today",
-  reminder_overdue: "/leads?filter=followup-overdue",
-  no_activity: "/leads?filter=followup-overdue",
-  not_called_again: "/leads", // no list filter for these yet
+  reminder_overdue: "/leads?filter=reminder-overdue",
+  no_activity: "/leads?filter=no-activity",
+  not_called_again: "/leads?filter=not-called-again",
   no_result: "/leads?filter=pending-result",
   recycle_tomorrow: "/leads?filter=recycling-tomorrow",
   recycle_today: "/leads",
@@ -57,15 +57,15 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 // The Work Report's stuck-leads rule (view public.stuck_leads): not connected, called once, that call 3+ days ago.
 export const NOT_CALLED_AGAIN_DAYS = 3;
 export type WaBlock = { emoji: string; heading: string; please: string; link: string };
-export function blockFor(kind: WaKind, n: number, leadId?: string | null): WaBlock {
+export function blockFor(kind: WaKind, n: number, leadId?: string | null, dueAt?: number): WaBlock {
   const link = linkFor(kind, n, leadId);
   const it = plural(n, "it", "them");
   switch (kind) {
     case "not_called_again": return { emoji: "🔁", heading: `${n} ${plural(n, "lead", "leads")} not called again`, please: `${plural(n, "This lead was", "These were")} not connected ${NOT_CALLED_AGAIN_DAYS}+ days ago. Please call again`, link };
     case "no_result": return { emoji: "📞", heading: `${n} ${plural(n, "call needs", "calls need")} a result`, please: "Please save the result", link };
     case "assigned": return { emoji: "🆕", heading: `${n} new ${plural(n, "lead", "leads")}`, please: `Please call ${plural(n, "this lead", "these leads")}`, link };
-    case "assigned_data": return { emoji: "📋", heading: `${n} new data ${plural(n, "record", "records")}`, please: "Please start calling", link };
-    case "followups_due": return { emoji: "⏰", heading: `${n} ${plural(n, "follow-up", "follow-ups")} due`, please: "Please call on time", link };
+    case "assigned_data": return { emoji: "📋", heading: `${n} new data ${plural(n, "record", "records")} (last 7 days)`, please: "Please start calling", link };
+    case "followups_due": return { emoji: "⏰", heading: `${n} ${plural(n, "follow-up", "follow-ups")} due`, please: n === 1 && dueAt !== undefined && Number.isFinite(dueAt) ? `Due at ${istClock(dueAt)}. Please call on time` : "Please call on time", link };
     // Late follow-ups, split by why they are late (each lead in one block only; together = the Home's late count):
     case "reminder_overdue": return { emoji: "⚠️", heading: `${n} ${plural(n, "reminder", "reminders")} overdue`, please: "Please call or set a new reminder", link };
     case "no_activity": return { emoji: "⏳", heading: `${n} ${plural(n, "lead", "leads")} with no activity for 3+ days`, please: "Please call or update the status", link };
@@ -103,16 +103,17 @@ export function composeMessage(employeeName: string | null | undefined, blocks: 
   const body = blocks.map((b) => `${b.emoji} *${b.heading}*\n${b.please}\n👉 ${b.link}`).join("\n\n");
   return `${COMPANY_HEADING}\n${DIVIDER}\n${greetingWord(now)}${f ? `, ${f}` : ""} 👋\nYour pending work as of *${istClock(now)}*\n\n${body}\n\n${DIVIDER}\n${SIGN_OFF}`;
 }
-// All of one employee's open items in one message, one block per kind (most urgent first), kinds merged.
-const ORDER: WaKind[] = ["no_result", "reminder_overdue", "no_activity", "not_called_again", "recycle_today", "recycle_tomorrow", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
-export function combinedMessage(employeeName: string | null | undefined, groups: { kind: WaKind; count: number; leadId?: string | null }[], now: number): string {
-  const merged = new Map<WaKind, { count: number; leadId: string | null }>();
+// All of one employee's open items in one message, one block per kind, in the de-duplication priority
+// (lib/pendingGroups.ts PRIORITY), kinds merged.
+const ORDER: WaKind[] = ["no_result", "recycle_tomorrow", "reminder_overdue", "no_activity", "not_called_again", "recycle_today", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
+export function combinedMessage(employeeName: string | null | undefined, groups: { kind: WaKind; count: number; leadId?: string | null; dueAt?: number }[], now: number): string {
+  const merged = new Map<WaKind, { count: number; leadId: string | null; dueAt?: number }>();
   for (const g of groups) {
     if (g.count <= 0) continue;
     const m = merged.get(g.kind);
-    merged.set(g.kind, m ? { count: m.count + g.count, leadId: null } : { count: g.count, leadId: g.leadId ?? null });
+    merged.set(g.kind, m ? { count: m.count + g.count, leadId: null } : { count: g.count, leadId: g.leadId ?? null, dueAt: g.dueAt });
   }
-  return composeMessage(employeeName, ORDER.filter((k) => merged.has(k)).map((k) => blockFor(k, merged.get(k)!.count, merged.get(k)!.leadId)), now);
+  return composeMessage(employeeName, ORDER.filter((k) => merged.has(k)).map((k) => blockFor(k, merged.get(k)!.count, merged.get(k)!.leadId, merged.get(k)!.dueAt)), now);
 }
 
 export const NUMBER_ERROR = "Enter a 10-digit mobile number starting with 6, 7, 8 or 9.";

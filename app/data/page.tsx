@@ -9,6 +9,7 @@ import EmployeeTabBar from "@/components/EmployeeTabBar";
 import StartShiftCard from "@/components/StartShiftCard";
 import DataList from "@/components/DataList";
 import { getCurrentUser } from "@/lib/currentUser";
+import { loginPathWithNext } from "@/lib/sessionGuard";
 
 // Data's own top-level route — mirrors app/leads/page.tsx exactly
 // (same inline auth-check block, same reasoning: no shared employee
@@ -30,7 +31,7 @@ export default function DataPage() {
       const user = await getCurrentUser();
 
       if (!user) {
-        router.replace("/login");
+        router.replace(loginPathWithNext());
         return;
       }
 

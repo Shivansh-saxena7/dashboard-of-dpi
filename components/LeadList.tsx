@@ -35,6 +35,8 @@ import { recyclingTomorrowCutoffFor as sharedRecyclingTomorrowCutoffFor, stageCo
 import { useListQueue } from "@/lib/useListQueue";
 import QueueBar from "./QueueBar";
 import { useTodayReminders } from "@/lib/todayReminders";
+import { extraFilterFromParam, extraFilterLeads, EXTRA_FILTER_LABELS, type ExtraFilter } from "@/lib/leadListFilters";
+import { useRemindedLeads } from "@/lib/useRemindedLeads";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
 import ReassignedJourneySheet from "./ReassignedJourneySheet";
@@ -176,6 +178,8 @@ export default function LeadList({ employeeId }: LeadListProps) {
   // Employee Home Needs attention (2026-11-18): ?filter=followup-overdue / reminders-today / visits-today, the same
   // predicates as the Home numbers (lib/employeeHome.ts). Shown as a "From Home" chip; tap to clear.
   const [homeFilter, setHomeFilter] = useState<HomeFilter | null>(null);
+  // WhatsApp message links (2026-12-03): ?filter=reminder-overdue / no-activity / not-called-again (lib/leadListFilters.ts).
+  const [extraFilter, setExtraFilter] = useState<ExtraFilter | null>(null);
   // "Start with next lead" (2026-11-18, Home Phase 3): ?queue=1 walks the queue (lib/employeeHome.ts queueOrder, the
   // same order as the Home's Up next) through this list's own modal: Call and result-save are the normal ones; after a
   // saved result the next lead opens; with the modal closed a bar offers Skip / Open / Exit. Skip is kept in this tab's
@@ -185,6 +189,8 @@ export default function LeadList({ employeeId }: LeadListProps) {
   const [fromHomeLink, setFromHomeLink] = useState(false);
 
   const todayReminders = useTodayReminders(employeeId, homeFilter === "reminders-today" || homeFilter === "reminders-missed" || queueRequested);
+  const extraReminders = useTodayReminders(employeeId, extraFilter === "reminder-overdue" || extraFilter === "no-activity");
+  const remindedLeads = useRemindedLeads(employeeId, extraFilter === "reminder-overdue" || extraFilter === "no-activity");
   const [originFilter, setOriginFilter] = useState<"" | LeadOrigin>("");
   const [priorityFilter, setPriorityFilter] = useState<"" | LeadPriority>("");
   const [addPersonalLeadOpen, setAddPersonalLeadOpen] = useState(false);
@@ -258,6 +264,10 @@ export default function LeadList({ employeeId }: LeadListProps) {
     const homeFilterParam = homeFilterFromParam(filterParam);
     if (homeFilterParam) {
       setHomeFilter(homeFilterParam);
+    }
+    const extraFilterParam = extraFilterFromParam(filterParam);
+    if (extraFilterParam) {
+      setExtraFilter(extraFilterParam);
     }
     const queueParam = searchParams.get("queue") === "1";
     if (queueParam) {
@@ -625,7 +635,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
     // same bypass for the identical reason. Plain tab-browsing with no
     // search/status/personal-only filter active is completely
     // unchanged.
-    const bypassTabFilter = Boolean(searchQuery.trim()) || Boolean(statusFilter) || personalOnlyFilter || recyclingTomorrowFilter || Boolean(homeFilter);
+    const bypassTabFilter = Boolean(searchQuery.trim()) || Boolean(statusFilter) || personalOnlyFilter || recyclingTomorrowFilter || Boolean(homeFilter) || Boolean(extraFilter);
     let result = bypassTabFilter ? leads : leads.filter((lead) => (lead.board_stage || "LEADS") === activeTab);
 
     if (personalOnlyFilter) {
@@ -638,6 +648,10 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
     if (homeFilter) {
       result = homeFilterLeads(result, homeFilter, { calendar: workingCalendar, reminders: todayReminders.byLead, missed: todayReminders.missed });
+    }
+
+    if (extraFilter) {
+      result = extraFilterLeads(result, extraFilter, { calendar: workingCalendar, missed: extraReminders.missed, reminded: remindedLeads.reminded });
     }
 
     if (originFilter) {
@@ -777,7 +791,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
     return result;
 
-  }, [leads, givenContext.byLeadId, needsCall, activeTab, searchQuery, projectFilter, sourceFilter, statusFilter, recyclingSoonFilter, dateRangeFilter, customStart, customEnd, sortBy, personalOnlyFilter, originFilter, priorityFilter, recyclingTomorrowFilter, workingCalendar, activeCall.activeLeadId, homeFilter, todayReminders.byLead]);
+  }, [leads, givenContext.byLeadId, needsCall, activeTab, searchQuery, projectFilter, sourceFilter, statusFilter, recyclingSoonFilter, dateRangeFilter, customStart, customEnd, sortBy, personalOnlyFilter, originFilter, priorityFilter, recyclingTomorrowFilter, workingCalendar, activeCall.activeLeadId, homeFilter, todayReminders.byLead, extraFilter, extraReminders.missed, remindedLeads.reminded]);
   visibleIdsRef.current = visibleLeads.map((lead: any) => lead.id);
 
   // Same fix as app/admin/leads/page.tsx's cardLeads (2026-09-18) — the
@@ -869,6 +883,29 @@ export default function LeadList({ employeeId }: LeadListProps) {
           onOpen={listQueue.open}
           onExit={listQueue.exit}
         />
+      )}
+      {extraFilter && (
+        <div className="mx-4 mt-3 flex">
+          <button
+            type="button"
+            data-testid="extra-filter-chip"
+            onClick={() => setExtraFilter(null)}
+            aria-label={`Clear filter: ${EXTRA_FILTER_LABELS[extraFilter]}`}
+            className="flex min-h-11 items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900"
+          >
+            {EXTRA_FILTER_LABELS[extraFilter]}
+            {extraFilter !== "not-called-again" && (!extraReminders.loaded || !remindedLeads.loaded) ? " (loading)" : ` (${visibleLeads.length})`}
+            <span aria-hidden className="text-base leading-none">×</span>
+          </button>
+        </div>
+      )}
+      {selectedLeadId && !loading && !selectedLead && !queue && (
+        <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3" role="status" data-testid="stale-lead">
+          <p className="text-sm font-semibold text-amber-900">This lead is no longer assigned to you.</p>
+          <button type="button" onClick={() => setSelectedLeadId(null)} className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-slate-800 shadow-sm" data-testid="stale-lead-go">
+            Go to my leads
+          </button>
+        </div>
       )}
       {homeFilter && (
         <div className="mx-4 mt-3 flex">
