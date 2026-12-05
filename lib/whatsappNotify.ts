@@ -13,7 +13,8 @@ export type WaKind =
   | "assigned"
   | "assigned_data"
   | "followups_due"
-  | "followups_late"
+  | "reminder_overdue"
+  | "no_activity"
   | "not_called_again"
   | "no_result"
   | "recycle_tomorrow"
@@ -30,7 +31,8 @@ const LIST: Record<WaKind, string> = {
   assigned: "/leads?filter=new",
   assigned_data: "/data",
   followups_due: "/leads?filter=reminders-today",
-  followups_late: "/leads?filter=followup-overdue",
+  reminder_overdue: "/leads?filter=followup-overdue",
+  no_activity: "/leads?filter=followup-overdue",
   not_called_again: "/leads", // no list filter for these yet
   no_result: "/leads?filter=pending-result",
   recycle_tomorrow: "/leads?filter=recycling-tomorrow",
@@ -42,7 +44,7 @@ const LIST: Record<WaKind, string> = {
   leave_rejected: "/",
   general: "/"
 };
-const ONE_LEAD_KINDS: WaKind[] = ["assigned", "assigned_data", "followups_due", "followups_late", "not_called_again", "no_result", "recycle_tomorrow", "recycle_today", "snooze_today", "visits_today", "attention"];
+const ONE_LEAD_KINDS: WaKind[] = ["assigned", "assigned_data", "followups_due", "reminder_overdue", "no_activity", "not_called_again", "no_result", "recycle_tomorrow", "recycle_today", "snooze_today", "visits_today", "attention"];
 
 export function linkFor(kind: WaKind, count: number, leadId?: string | null): string {
   if (count === 1 && leadId && ONE_LEAD_KINDS.includes(kind)) return `${APP_ORIGIN}${kind === "assigned_data" ? "/data" : "/leads"}?openLead=${encodeURIComponent(leadId)}`;
@@ -59,15 +61,17 @@ export function blockFor(kind: WaKind, n: number, leadId?: string | null): WaBlo
   const link = linkFor(kind, n, leadId);
   const it = plural(n, "it", "them");
   switch (kind) {
-    case "not_called_again": return { emoji: "🔁", heading: `${n} ${plural(n, "lead", "leads")} not called again`, please: `${plural(n, "This was", "These were")} not connected ${NOT_CALLED_AGAIN_DAYS} days ago. Please call again`, link };
+    case "not_called_again": return { emoji: "🔁", heading: `${n} ${plural(n, "lead", "leads")} not called again`, please: `${plural(n, "This lead was", "These were")} not connected ${NOT_CALLED_AGAIN_DAYS}+ days ago. Please call again`, link };
     case "no_result": return { emoji: "📞", heading: `${n} ${plural(n, "call needs", "calls need")} a result`, please: "Please save the result", link };
     case "assigned": return { emoji: "🆕", heading: `${n} new ${plural(n, "lead", "leads")}`, please: `Please call ${plural(n, "this lead", "these leads")}`, link };
     case "assigned_data": return { emoji: "📋", heading: `${n} new data ${plural(n, "record", "records")}`, please: "Please start calling", link };
     case "followups_due": return { emoji: "⏰", heading: `${n} ${plural(n, "follow-up", "follow-ups")} due`, please: "Please call on time", link };
-    case "followups_late": return { emoji: "⚠️", heading: `${n} ${plural(n, "follow-up", "follow-ups")} late`, please: `Please clear ${it} first`, link };
+    // Late follow-ups, split by why they are late (each lead in one block only; together = the Home's late count):
+    case "reminder_overdue": return { emoji: "⚠️", heading: `${n} ${plural(n, "reminder", "reminders")} overdue`, please: "Please call or set a new reminder", link };
+    case "no_activity": return { emoji: "⏳", heading: `${n} ${plural(n, "lead", "leads")} with no activity for 3+ days`, please: "Please call or update the status", link };
     case "recycle_tomorrow": return { emoji: "♻️", heading: `${n} ${plural(n, "lead recycles", "leads recycle")} tomorrow`, please: `Please work ${it} before ${plural(n, "it goes", "they go")} back to the pool`, link };
     case "recycle_today": return { emoji: "♻️", heading: `${n} ${plural(n, "lead is", "leads are")} about to recycle`, please: `Please call ${it} now`, link };
-    case "snooze_today": return { emoji: "⏳", heading: `Snooze ends for ${n} ${plural(n, "lead", "leads")}`, please: `Please call ${it} back`, link };
+    case "snooze_today": return { emoji: "💤", heading: `Snooze ends for ${n} ${plural(n, "lead", "leads")}`, please: `Please call ${it} back`, link };
     case "visits_today": return { emoji: "📍", heading: `${n} site ${plural(n, "visit", "visits")} scheduled`, please: "Please check the details", link };
     case "attention": return { emoji: "🔔", heading: `${n} ${plural(n, "lead needs", "leads need")} attention`, please: "Please check", link };
     case "leave_approved": return { emoji: "✅", heading: "Leave approved", please: "Please check the details", link };
@@ -100,7 +104,7 @@ export function composeMessage(employeeName: string | null | undefined, blocks: 
   return `${COMPANY_HEADING}\n${DIVIDER}\n${greetingWord(now)}${f ? `, ${f}` : ""} 👋\nYour pending work as of *${istClock(now)}*\n\n${body}\n\n${DIVIDER}\n${SIGN_OFF}`;
 }
 // All of one employee's open items in one message, one block per kind (most urgent first), kinds merged.
-const ORDER: WaKind[] = ["no_result", "followups_late", "not_called_again", "recycle_today", "recycle_tomorrow", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
+const ORDER: WaKind[] = ["no_result", "reminder_overdue", "no_activity", "not_called_again", "recycle_today", "recycle_tomorrow", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
 export function combinedMessage(employeeName: string | null | undefined, groups: { kind: WaKind; count: number; leadId?: string | null }[], now: number): string {
   const merged = new Map<WaKind, { count: number; leadId: string | null }>();
   for (const g of groups) {

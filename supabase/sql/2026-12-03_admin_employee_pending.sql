@@ -15,6 +15,9 @@
 --   due        [lead ids] leads with one of the employee's own reminders in today's IST day (lib/todayReminders.ts);
 --                         ids so the page can leave out the late ones exactly like the Employee Home does
 --   missed     [lead ids] reminder due yesterday (IST, earliest per lead), nothing done since (= get_admin_team_today)
+--   reminded   [lead ids] LEAD leads whose latest reminder set by the employee is already in the past (any date):
+--                         the page splits "late follow-ups" into "reminder overdue" (missed or reminded) and
+--                         "no activity for 3+ days" (no reminder set); the late set itself is unchanged.
 --   snooze     [n, lead]  Snooze ending within today's IST day (lib/employeeHome.ts isSnoozeEndingToday)
 --   visits     [n, lead]  Visit-lock ending before the end of today (lib/employeeHome.ts isVisitDueToday)
 --   sla        [[lead_id, status, board_stage, sla_deadline, recycle_count, is_personal_lead, paused_until,
@@ -72,6 +75,12 @@ begin
         from lead_notes n
         where n.employee_id in (select id from team) and n.reminder_at >= v_ystart and n.reminder_at < v_end
         group by n.employee_id, n.lead_id, (n.reminder_at >= v_start)
+      ),
+      lastrem as (
+        select n.employee_id as emp, n.lead_id, max(n.reminder_at) as r
+        from lead_notes n
+        where n.employee_id in (select id from team) and n.reminder_at is not null
+        group by n.employee_id, n.lead_id
       )
       select jsonb_agg(jsonb_build_object(
         'employee_id', t.id,
@@ -84,6 +93,9 @@ begin
         'new_data', (select jsonb_build_array(count(*), case when count(*) = 1 then min(u.id::text) end) from untouched u where u.emp = t.id and u.lead_type = 'DATA'),
         'due', (select coalesce(jsonb_agg(m.id order by m.id), '[]'::jsonb) from mine m
                 where m.emp = t.id and m.lead_type = 'LEAD' and exists (select 1 from rem where rem.emp = t.id and rem.lead_id = m.id and rem.is_today)),
+        'reminded', (select coalesce(jsonb_agg(m.id order by m.id), '[]'::jsonb) from mine m
+                     join lastrem lr on lr.emp = t.id and lr.lead_id = m.id
+                     where m.emp = t.id and m.lead_type = 'LEAD' and lr.r < v_now),
         'missed', (select coalesce(jsonb_agg(m.id order by m.id), '[]'::jsonb) from mine m
                    join rem on rem.emp = t.id and rem.lead_id = m.id and not rem.is_today
                    where m.emp = t.id and m.lead_type = 'LEAD' and (m.last_activity_at is null or m.last_activity_at < rem.r)),

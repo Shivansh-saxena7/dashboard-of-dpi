@@ -110,7 +110,7 @@ const ROWS = [
 // "calls need a result" comes from the sla rows (the page runs the Employee Home helpers): a lead called after its last result.
 const pendingRow = (id: string) => [id, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 60 * MIN), null, iso(NOW - 2880 * MIN), iso(NOW - 180 * MIN), 1, iso(NOW - 60 * MIN)];
 const member = (id: string, name: string, o: Record<string, unknown> = {}) => ({
-  employee_id: id, name, not_called_again: [0, null], new_leads: [0, null], new_data: [0, null], due: [], missed: [], snooze: [0, null], visits: [0, null], sla: [] as unknown[], ...o
+  employee_id: id, name, not_called_again: [0, null], new_leads: [0, null], new_data: [0, null], due: [], missed: [], reminded: [], snooze: [0, null], visits: [0, null], sla: [] as unknown[], ...o
 });
 const LIVE = [
   member(E_A, "Fake Alpha Person", { new_leads: [1, LEAD], not_called_again: [2, null], sla: [pendingRow("77777777-7777-4777-8777-777777777771"), pendingRow("77777777-7777-4777-8777-777777777772")] }),
@@ -156,7 +156,7 @@ test("WhatsApp: a row opens the employee's LIVE message (not the notification's 
   const lines = text.split("\n");
   expect(lines.slice(0, 5)).toEqual(["🏡 *Divya Padma Infosystem LLP*", DIV, "Good afternoon, Fake 👋", "Your pending work as of *2:00 PM*", ""]);
   expect(lines.slice(5, 9)).toEqual(["📞 *2 calls need a result*", "Please save the result", "👉 https://dashboard.divyapadma.com/leads?filter=pending-result", ""]);
-  expect(lines.slice(9, 13)).toEqual(["🔁 *2 leads not called again*", "These were not connected 3 days ago. Please call again", "👉 https://dashboard.divyapadma.com/leads", ""]);
+  expect(lines.slice(9, 13)).toEqual(["🔁 *2 leads not called again*", "These were not connected 3+ days ago. Please call again", "👉 https://dashboard.divyapadma.com/leads", ""]);
   expect(lines.slice(13, 16)).toEqual(["🆕 *1 new lead*", "Please call this lead", `👉 https://dashboard.divyapadma.com/leads?openLead=${LEAD}`]);
   expect(lines.slice(-2)).toEqual([DIV, "Thank you, DPI CRM 🙏"]);
   expect(text).not.toContain("5 leads"); // nothing from the notification's own text
@@ -318,4 +318,34 @@ test("layout: Employees page WhatsApp numbers card - no cut names or buttons at 
     expect(m.minBtn).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: `${WSHOTS}/numbers-${info.project.name}-${w}x${h}.png` });
   }
+});
+
+test("late follow-ups in two blocks: reminder overdue vs no activity for 3+ days; each lead once; together = the Home's late count", async ({ page, context }) => {
+  await setup(context, page);
+  // three leads with no activity for 6 days (the Home calls all three "late"): one missed yesterday, one with an older
+  // reminder that has passed, one with no reminder at all
+  const stale = (id: string) => [id, "CONNECTED", "FOLLOW_UP", null, 0, false, null, iso(NOW - 6 * 86400e3), null, iso(NOW - 9 * 86400e3), iso(NOW - 6 * 86400e3), 1, iso(NOW - 6 * 86400e3 - 60000)];
+  const L1 = "88888888-8888-4888-8888-888888888881", L2 = "88888888-8888-4888-8888-888888888882", L3 = "88888888-8888-4888-8888-888888888883";
+  await waMocks(context, "ok", { [E_A]: "919876543210" }, [member(E_A, "Fake Alpha Person", { sla: [stale(L1), stale(L2), stale(L3)], missed: [L1], reminded: [L1, L2] }), member(E_B, "Fake Beta Person"), member(E_C, "Fake Gamma Person")]);
+  await page.goto("/admin/notifications");
+  await page.getByTestId("wa-btn-101").click();
+  const t = await page.getByTestId("wa-sheet").getByTestId("wa-text").inputValue();
+  expect(t).toContain("⚠️ *2 reminders overdue*\nPlease call or set a new reminder\n👉 https://dashboard.divyapadma.com/leads?filter=followup-overdue\n");
+  expect(t).toContain(`⏳ *1 lead with no activity for 3+ days*\nPlease call or update the status\n👉 https://dashboard.divyapadma.com/leads?openLead=${L3}`);
+  expect(t.indexOf("reminders overdue")).toBeLessThan(t.indexOf("no activity"));
+  expect(t).not.toContain("follow-ups late");
+  expect(t.split("\n").filter((l) => !l.startsWith("👉 ")).join("\n")).not.toMatch(/today/i);
+  expect(t).not.toMatch(/Fake Lead|9000\d{6}/);
+  // the two late blocks hold the three late leads once each (2 + 1); the chip shows the total of every block
+  const sum = [...t.matchAll(/^\S+ \*(\d+) /gm)].reduce((n, m) => n + Number(m[1]), 0);
+  await expect(page.getByTestId(`wa-all-${E_A}`)).toContainText(String(sum));
+});
+
+test("an older function without the reminder split -> buttons off, no message", async ({ page, context }) => {
+  await setup(context, page);
+  const old = LIVE.map((m) => { const c = { ...m } as Record<string, unknown>; delete c.reminded; return c; });
+  await waMocks(context, "ok", { [E_A]: "919876543210" }, old);
+  await page.goto("/admin/notifications");
+  await expect(page.getByTestId("wa-bar-off")).toContainText("Live counts unavailable. Try again.");
+  await expect(page.getByTestId("wa-btn-101")).toBeDisabled();
 });

@@ -23,6 +23,7 @@ export interface PendingMember {
   new_data: Pair;
   due: string[];
   missed: string[];
+  reminded: string[];
   snooze: Pair;
   visits: Pair;
   sla: SlaRow[];
@@ -37,18 +38,22 @@ const one = (ids: string[]) => (ids.length === 1 ? ids[0] : null);
 
 // One employee's live pending work as message groups (count > 0 only), the Employee Home way:
 // calls need a result = isQueueable + isPendingResult (the Home's "pending-result" filter; no age limit);
-// late = missed reminders + overdue follow-ups (each lead once); due = today's reminders that are not late.
+// late = missed reminders + overdue follow-ups (each lead once), split by why: "reminder overdue" (missed yesterday, or
+// its latest reminder is past) and "no activity for 3+ days" (no reminder); due = today's reminders that are not late.
 export function pendingGroups(m: PendingMember, calendar: Parameters<typeof isFollowUpOverdue>[1], now: number = Date.now()): PendingGroup[] {
   const leads = m.sla.map(slaLead);
   const late = new Set(m.missed);
   for (const l of leads) if (isFollowUpOverdue(l, calendar)) late.add(l.id);
-  const lateIds = Array.from(late);
+  const reminderSet = new Set([...m.missed, ...m.reminded]);
+  const reminderIds = Array.from(late).filter((id) => reminderSet.has(id));
+  const noActivityIds = Array.from(late).filter((id) => !reminderSet.has(id));
   const dueIds = m.due.filter((id) => !late.has(id));
   const recycleIds = leads.filter((l) => recyclingTomorrowCutoffFor(l, calendar, now) !== null).map((l) => l.id);
   const pendingIds = leads.filter((l) => isQueueable(l, now) && isPendingResult(l)).map((l) => l.id);
   const groups: PendingGroup[] = [
     { kind: "no_result", count: pendingIds.length, leadId: one(pendingIds) },
-    { kind: "followups_late", count: lateIds.length, leadId: one(lateIds) },
+    { kind: "reminder_overdue", count: reminderIds.length, leadId: one(reminderIds) },
+    { kind: "no_activity", count: noActivityIds.length, leadId: one(noActivityIds) },
     { kind: "not_called_again", count: m.not_called_again[0], leadId: m.not_called_again[1] },
     { kind: "recycle_tomorrow", count: recycleIds.length, leadId: one(recycleIds) },
     { kind: "followups_due", count: dueIds.length, leadId: one(dueIds) },
@@ -71,7 +76,8 @@ export function useEmployeePending() {
     try {
       const { data, error } = await supabase.rpc("get_admin_employee_pending").abortSignal(ctrl.signal);
       const list = (data as { members?: PendingMember[] } | null)?.members;
-      if (error || !Array.isArray(list)) {
+      // An older function without "reminded" cannot split the late count: show nothing rather than a wrong split.
+      if (error || !Array.isArray(list) || list.some((m) => !Array.isArray(m.reminded))) {
         setState("off");
         return;
       }

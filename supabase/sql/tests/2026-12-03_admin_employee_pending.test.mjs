@@ -131,6 +131,7 @@ for (const [who, uid] of [["admin", U("a1")], ["super_admin", U("a2")]]) {
   eq(`${who}: reminders due in today's IST day`, m.due, [F1]);
   eq(`${who}: employee name for the greeting`, m.name, "Fake One");
   eq(`${who}: missed yesterday, nothing since`, m.missed, [F2]);
+  eq(`${who}: reminded = latest reminder already past (F2, F3), never a lead without a reminder`, [m.reminded.includes(F2), m.reminded.includes(F3), m.reminded.includes(N1), m.reminded.includes(R1)], [true, true, false, false]);
   eq(`${who}: snooze ends within today`, m.snooze, [1, S1]);
   eq(`${who}: visit lock ends before the end of today`, m.visits, [1, V1]);
   eq(`${who}: sla rows = every active LEAD lead of the employee (not data, not merged, not moved away)`, m.sla.length, 20);
