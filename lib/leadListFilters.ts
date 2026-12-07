@@ -6,9 +6,12 @@
 //    and ?filter=followup-overdue stays as it was)
 //   ?filter=not-called-again  the Work Report's stuck-leads rule (view public.stuck_leads): LEAD, not terminal,
 //                             NOT_CONNECTED, called once, that call 3+ days ago; also not paused and still in Leads
-// The same rules give the WhatsApp message's block counts (lib/pendingGroups.ts), so list count = block count.
+// The same rules AND the same de-duplication give the WhatsApp message's block counts (lib/pendingGroups.ts
+// exclusiveSets), so list count = block count. Other filters (followup-overdue, pending-result, ...) are unchanged.
 import { isFollowUpOverdue, isMissedReminder, isQueueable, type HomeLead } from "./employeeHome.ts";
 import type { WorkingCalendar } from "./workingCalendar.ts";
+import { exclusiveSets, NO_LISTS } from "./pendingGroups.ts";
+import type { WaKind } from "./whatsappNotify.ts";
 
 export type ExtraFilter = "reminder-overdue" | "no-activity" | "not-called-again";
 export const EXTRA_FILTER_LABELS: Record<ExtraFilter, string> = {
@@ -42,9 +45,16 @@ export interface ExtraFilterContext {
 export function isLateFollowUp(lead: HomeLead, ctx: ExtraFilterContext): boolean {
   return isQueueable(lead, ctx.now ?? Date.now()) && (isMissedReminder(lead, ctx.missed) || isFollowUpOverdue(lead, ctx.calendar));
 }
+// Exclusive like the message (2026-12-07): the same exclusiveSets() de-duplication, so a lead that the message counts
+// in an earlier block (calls need a result > recycle tomorrow > reminder overdue > not called again > no activity) is
+// left out here too; list count = block count.
+const FILTER_KIND: Record<ExtraFilter, WaKind> = { "reminder-overdue": "reminder_overdue", "not-called-again": "not_called_again", "no-activity": "no_activity" };
 export function extraFilterLeads<T extends HomeLead>(leads: T[], filter: ExtraFilter, ctx: ExtraFilterContext): T[] {
   const now = ctx.now ?? Date.now();
-  if (filter === "not-called-again") return leads.filter((l) => isNotCalledAgain(l, now));
-  const reminderSide = (l: T) => isMissedReminder(l, ctx.missed) || Boolean(ctx.reminded?.has(l.id));
-  return leads.filter((l) => isLateFollowUp(l, ctx) && (filter === "reminder-overdue" ? reminderSide(l) : !reminderSide(l)));
+  const lists = { ...NO_LISTS,
+    not_called_again: leads.filter((l) => isNotCalledAgain(l, now)).map((l) => l.id),
+    missed: leads.filter((l) => isMissedReminder(l, ctx.missed)).map((l) => l.id),
+    reminded: leads.filter((l) => Boolean(ctx.reminded?.has(l.id))).map((l) => l.id) };
+  const keep = new Set(exclusiveSets(leads, lists, ctx.calendar, now).sets[FILTER_KIND[filter]]);
+  return leads.filter((l) => keep.has(l.id));
 }

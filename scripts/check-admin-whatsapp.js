@@ -114,8 +114,19 @@ check("live counts: one admin-only call, 8 s timeout, v3 shape only, no polling"
   check("fixed data: late = the Home's late; split = reminder overdue + no activity", raw.late.length === home.late.length && raw.reminder_overdue.length + raw.no_activity.length === raw.late.length && raw.reminder_overdue.includes("o-rem") && raw.reminder_overdue.includes("o-miss") && raw.no_activity.includes("o-none"));
   check("fixed data: new leads = the Home's New", raw.assigned.length === home.newCount && raw.assigned.includes("new1"));
   const lctx = { calendar: cal, missed: ctx.missed, reminded: new Set(member.reminded), now: NOW };
-  check("fixed data: list count = block count (reminder-overdue, no-activity, not-called-again)", llf.extraFilterLeads(leads, "reminder-overdue", lctx).length === raw.reminder_overdue.length && llf.extraFilterLeads(leads, "no-activity", lctx).length === raw.no_activity.length && JSON.stringify(llf.extraFilterLeads(leads, "not-called-again", lctx).map((l) => l.id)) === JSON.stringify(member.not_called_again));
   const groups = pg.pendingGroups(member, cal, NOW);
+  // list = block, lead for lead, after the message's de-duplication (one helper: pg.exclusiveSets)
+  const blockIds = (gs, m, kind) => { const g = gs.find((x) => x.kind === kind); return g ? pg.exclusiveSets(m.sla.map(pg.slaLead), m, cal, NOW).sets[kind].slice().sort() : []; };
+  const listIds = (ls, f, c) => llf.extraFilterLeads(ls, f, c).map((l) => l.id).sort();
+  for (const [f, kind] of [["reminder-overdue", "reminder_overdue"], ["not-called-again", "not_called_again"], ["no-activity", "no_activity"]]) {
+    check(`fixed data: list ?filter=${f} = its message block (same leads, same count)`, JSON.stringify(listIds(leads, f, lctx)) === JSON.stringify(blockIds(groups, member, kind)) && (groups.find((g) => g.kind === kind) || { count: 0 }).count === listIds(leads, f, lctx).length);
+  }
+  check("fixed data: lists leave out leads of earlier blocks (p-late is result-pending, nca is not called again)", !listIds(leads, "no-activity", lctx).includes("p-late") && !listIds(leads, "no-activity", lctx).includes("nca") && !listIds(leads, "reminder-overdue", lctx).includes("p-late"));
+  // example: message "2 leads with no activity" -> the list shows 2 (before: 4, it also had the result-pending and not-called-again leads)
+  const sla2 = [sla[2], sla[5], row("o-none2", { act: iso(NOW - 6 * D), out: iso(NOW - 6 * D) }), sla[7]];
+  const m2 = { ...member, not_called_again: ["nca"], due: [], missed: [], reminded: [], snooze: [], new_data: [], sla: sla2 };
+  const g2 = pg.pendingGroups(m2, cal, NOW), l2 = listIds(sla2.map(pg.slaLead), "no-activity", { calendar: cal, missed: new Map(), reminded: new Set(), now: NOW });
+  check("example: no activity message 2 -> list 2", g2.find((g) => g.kind === "no_activity").count === 2 && JSON.stringify(l2) === JSON.stringify(["o-none", "o-none2"]) && pg.rawSets(m2, cal, NOW).no_activity.length === 4);
   const ids = groups.reduce((s, g) => s + g.count, 0);
   const union = new Set(pg.PRIORITY.flatMap((k) => raw[k] || []));
   check("fixed data: each lead in one block only; total = distinct leads", ids === union.size && groups.find((g) => g.kind === "no_result").count === 2 && groups.find((g) => g.kind === "not_called_again").count === 1 && groups.find((g) => g.kind === "not_called_again").leadId === "nca" && groups.find((g) => g.kind === "no_activity").count === 1 && groups.find((g) => g.kind === "no_activity").leadId === "o-none");

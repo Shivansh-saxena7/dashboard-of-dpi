@@ -8,7 +8,7 @@
 //   follow-up due       = today's reminders that are not late (the Home rule)
 //   new leads           = the Home queue's "NEW" items (untouched, not already in the queue for another reason)
 //   not called again / snooze / visits / data (last 7 days) = the function's own lists
-// Each lead is in ONE group only, in this priority: calls need a result > recycle tomorrow > reminder overdue >
+// Each lead is in ONE group only (exclusiveSets; the leads-list filters use it too), in this priority: calls need a result > recycle tomorrow > reminder overdue >
 // not called again > no activity 3+ days > follow-up due > snooze ends > visits > new leads > data.
 import { isFollowUpOverdue, isPendingResult, isQueueable, queueOrder, recyclingTomorrowCutoffFor, type HomeLead } from "./employeeHome.ts";
 import type { WaKind } from "./whatsappNotify.ts";
@@ -45,7 +45,15 @@ export function slaLead(r: SlaRow): HomeLead {
 
 // Every block's lead set BEFORE de-duplication, each exactly as the Employee Home counts it (pendingAll has no grace).
 export function rawSets(m: PendingMember, calendar: Calendar, now: number = Date.now()) {
-  const leads = m.sla.map(slaLead);
+  return rawSetsFor(m.sla.map(slaLead), m, calendar, now);
+}
+
+// The function's own id lists (everything except the lead rows).
+export type PendingLists = Pick<PendingMember, "not_called_again" | "new_data" | "due" | "missed" | "reminded" | "snooze" | "visits">;
+export const NO_LISTS: PendingLists = { not_called_again: [], new_data: [], due: [], missed: [], reminded: [], snooze: [], visits: [] };
+
+// Same as rawSets, from any lead objects (the message's rows, or the leads list's own leads).
+export function rawSetsFor(leads: HomeLead[], m: PendingLists, calendar: Calendar, now: number = Date.now()) {
   const dueAt = new Map(m.due.map(([id, at]) => [id, Date.parse(at)]));
   const missedAt = new Map(m.missed.map((id) => [id, now]));
   // The Home counts late / due only among leads it would queue (not paused, not closed, not booked).
@@ -75,17 +83,28 @@ export function rawSets(m: PendingMember, calendar: Calendar, now: number = Date
 
 export const PRIORITY: WaKind[] = ["no_result", "recycle_tomorrow", "reminder_overdue", "not_called_again", "no_activity", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data"];
 
+// THE de-duplication (one place): each lead in its first PRIORITY block only. The message blocks and the leads-list
+// filters (lib/leadListFilters.ts) both use this, so a list's count always equals its block's count.
+export function exclusiveSets(leads: HomeLead[], m: PendingLists, calendar: Calendar, now: number = Date.now()) {
+  const r = rawSetsFor(leads, m, calendar, now) as unknown as Record<string, string[]> & { dueAt: Map<string, number> };
+  const seen = new Set<string>();
+  const sets = {} as Record<WaKind, string[]>;
+  for (const kind of PRIORITY) {
+    sets[kind] = (r[kind] ?? []).filter((id) => !seen.has(id));
+    sets[kind].forEach((id) => seen.add(id));
+  }
+  return { sets, dueAt: r.dueAt };
+}
+
 // The message groups: each lead in one group only (first in PRIORITY), count > 0 only.
 export function pendingGroups(m: PendingMember, calendar: Calendar, now: number = Date.now()): PendingGroup[] {
-  const r = rawSets(m, calendar, now) as unknown as Record<string, string[]> & { dueAt: Map<string, number> };
-  const seen = new Set<string>();
+  const { sets, dueAt } = exclusiveSets(m.sla.map(slaLead), m, calendar, now);
   const out: PendingGroup[] = [];
   for (const kind of PRIORITY) {
-    const ids = (r[kind] ?? []).filter((id) => !seen.has(id));
-    ids.forEach((id) => seen.add(id));
+    const ids = sets[kind];
     if (ids.length === 0) continue;
     const one = ids.length === 1 ? ids[0] : null;
-    out.push({ kind, count: ids.length, leadId: one, ...(kind === "followups_due" && one ? { dueAt: r.dueAt.get(one) } : {}) });
+    out.push({ kind, count: ids.length, leadId: one, ...(kind === "followups_due" && one ? { dueAt: dueAt.get(one) } : {}) });
   }
   return out;
 }

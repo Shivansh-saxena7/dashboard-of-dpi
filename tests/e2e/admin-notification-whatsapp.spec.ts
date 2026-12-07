@@ -436,13 +436,17 @@ function shapeForLinks(st: MockState) {
     h.outcome_at = new Date(lastMs).toISOString();
     h.last_activity_at = new Date(lastMs).toISOString();
   };
-  set(1, "CONNECTED", "FOLLOW_UP", now - 6 * DAYMS); // late, its reminder is past -> reminder overdue
-  set(2, "CONNECTED", "FOLLOW_UP", now - 6 * DAYMS); // late, no reminder -> no activity
+  set(1, "CONNECTED", "FOLLOW_UP", now - 4 * DAYMS); // late, its reminder is past -> reminder overdue
+  set(2, "CONNECTED", "FOLLOW_UP", now - 4 * DAYMS); // late, no reminder -> no activity
   set(3, "NOT_CONNECTED", "LEADS", now - 4 * DAYMS); // called once, not connected, 4 days ago -> not called again
+  set(4, "CONNECTED", "FOLLOW_UP", now - 4 * DAYMS); // late, no reminder, BUT its call (2 h ago) has no result -> "calls need a result" block, so in no list
+  (st.leads[3].lead_history[0] as Record<string, unknown>).last_call_click_at = new Date(now - 2 * 3600e3).toISOString();
+  set(5, "CONNECTED", "FOLLOW_UP", now - 4 * DAYMS); // late, no reminder -> no activity (2nd)
   st.reminders = [{ lead_id: "lead-01", reminder_at: new Date(now - 2 * DAYMS).toISOString() }];
 }
-for (const [flt, expectIds, notIds] of [["reminder-overdue", ["lead-01"], ["lead-02"]], ["no-activity", ["lead-02"], ["lead-01"]], ["not-called-again", ["lead-03"], ["lead-01", "lead-02"]]] as const) {
-  test(`leads list ?filter=${flt} shows exactly the message's leads`, async ({ page, context }) => {
+// exclusive like the message: lead-03 (not called again, also late) and lead-04 (result pending, also late) are NOT in no-activity
+for (const [flt, expectIds, notIds] of [["reminder-overdue", ["lead-01"], ["lead-02", "lead-04"]], ["no-activity", ["lead-02", "lead-05"], ["lead-01", "lead-03", "lead-04"]], ["not-called-again", ["lead-03"], ["lead-01", "lead-02", "lead-04"]]] as const) {
+  test(`leads list ?filter=${flt} shows exactly the message's leads`, async ({ page, context }, info) => {
     const st = await mockSupabase(context);
     shapeForLinks(st);
     await page.goto(`/leads?filter=${flt}`);
@@ -450,6 +454,7 @@ for (const [flt, expectIds, notIds] of [["reminder-overdue", ["lead-01"], ["lead
     for (const id of expectIds) await expect(page.locator(`#lead-card-${id}`)).toBeVisible();
     for (const id of notIds) await expect(page.locator(`#lead-card-${id}`)).toHaveCount(0);
     await expect(page.getByTestId("extra-filter-chip")).not.toContainText("loading");
+    if (flt === "no-activity") await page.screenshot({ path: `${WSHOTS}/list-no-activity-${info.project.name}.png` });
   });
 }
 
