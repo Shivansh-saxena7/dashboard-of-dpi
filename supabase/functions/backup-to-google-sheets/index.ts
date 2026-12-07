@@ -2,7 +2,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createMonitoredClient, withMonitoring } from "../_shared/monitoring.ts";
-import { runInBackground, type RunOutcome } from "../_shared/backgroundRun.ts";
+import { runLogged, type RunOutcome } from "../_shared/loggedRun.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.0";
 
 // Free-tier disaster-recovery backup — Supabase's free plan has no
@@ -263,7 +263,7 @@ function formatDate(iso: string | null): string {
 }
 
 // One full backup attempt (2026-12-07: was the serve() handler). Returns the outcome; the run-log row, the failure
-// notification and the heartbeat are written by runInBackground's deps below, once per run (not per attempt).
+// notification and the heartbeat are written by runLogged's deps below, once per run (not per attempt).
 async function backupOnce(): Promise<RunOutcome> {
   try {
     const supabase = createMonitoredClient("backup-to-google-sheets");
@@ -645,12 +645,13 @@ async function notifyFailed(message: string) {
     }
 }
 
-// pg_cron -> pg_net (30 s timeout) -> here. Answer 202 at once; the backup runs in the background (runInBackground:
-// STARTED row, one retry, final row, heartbeat only on success), so pg_net hanging up can no longer cut a run short.
+// pg_cron -> pg_net (100 s timeout for this job, 2026-12-07; the function's own limit is 150 s) -> here. Synchronous:
+// runLogged writes a STARTED row, runs the backup (one retry if time allows), writes the final row, heartbeat only on
+// SUCCESS, and Admin + Super Admin get a notification on FAILED. The response is sent after the work is done.
 serve(withMonitoring("backup-to-google-sheets", async () => {
   const db = createMonitoredClient("backup-to-google-sheets");
   const startedAt = new Date().toISOString();
-  const job = runInBackground(backupOnce, {
+  const outcome = await runLogged(backupOnce, {
     insertStarted: async () => {
       const { data, error } = await db.from("backup_run_log").insert({ status: "STARTED" }).select("id").single();
       if (error) throw new Error(error.message); // e.g. the STARTED status SQL not applied yet -> final row inserted instead
@@ -674,10 +675,11 @@ serve(withMonitoring("backup-to-google-sheets", async () => {
       if (error) throw new Error(error.message);
     },
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    now: () => Date.now(),
     log: (m) => console.error(`backup-to-google-sheets: ${m}`)
   });
-  // @ts-ignore EdgeRuntime is a Supabase Edge Runtime global
-  if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) EdgeRuntime.waitUntil(job);
-  else await job;
-  return new Response(JSON.stringify({ accepted: true, started_at: startedAt }), { headers: { "Content-Type": "application/json" }, status: 202 });
+  return new Response(JSON.stringify({ status: outcome.status, started_at: startedAt, ...outcome.fields, error: outcome.error ?? null }), {
+    headers: { "Content-Type": "application/json" },
+    status: outcome.status === "FAILED" ? 500 : 200
+  });
 }));
