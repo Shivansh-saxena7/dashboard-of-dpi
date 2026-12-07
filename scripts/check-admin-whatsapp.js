@@ -118,8 +118,8 @@ check("live counts: one admin-only call, 8 s timeout, v3 shape only, no polling"
   const groups = pg.pendingGroups(member, cal, NOW);
   const ids = groups.reduce((s, g) => s + g.count, 0);
   const union = new Set(pg.PRIORITY.flatMap((k) => raw[k] || []));
-  check("fixed data: each lead in one block only; total = distinct leads", ids === union.size && groups.find((g) => g.kind === "no_result").count === 2 && groups.find((g) => g.kind === "no_activity").count === 2 && !groups.find((g) => g.kind === "not_called_again"));
-  check("fixed data: priority order and due time", JSON.stringify(groups.map((g) => g.kind)) === JSON.stringify(["no_result", "reminder_overdue", "no_activity", "followups_due", "snooze_today", "assigned", "assigned_data"]) && groups.find((g) => g.kind === "followups_due").dueAt === NOW + 4 * 3600e3);
+  check("fixed data: each lead in one block only; total = distinct leads", ids === union.size && groups.find((g) => g.kind === "no_result").count === 2 && groups.find((g) => g.kind === "not_called_again").count === 1 && groups.find((g) => g.kind === "not_called_again").leadId === "nca" && groups.find((g) => g.kind === "no_activity").count === 1 && groups.find((g) => g.kind === "no_activity").leadId === "o-none");
+  check("fixed data: priority order and due time", JSON.stringify(groups.map((g) => g.kind)) === JSON.stringify(["no_result", "reminder_overdue", "not_called_again", "no_activity", "followups_due", "snooze_today", "assigned", "assigned_data"]) && groups.find((g) => g.kind === "followups_due").dueAt === NOW + 4 * 3600e3);
   const msg = w.combinedMessage("A", groups, NOW);
   check("fixed data: message has no customer detail and no 'today'", !/today/i.test(words(msg)) && !/\d{10}/.test(msg.replace(/https?:\S+/g, "")));
 }

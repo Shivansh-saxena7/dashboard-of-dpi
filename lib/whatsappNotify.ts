@@ -105,7 +105,7 @@ export function composeMessage(employeeName: string | null | undefined, blocks: 
 }
 // All of one employee's open items in one message, one block per kind, in the de-duplication priority
 // (lib/pendingGroups.ts PRIORITY), kinds merged.
-const ORDER: WaKind[] = ["no_result", "recycle_tomorrow", "reminder_overdue", "no_activity", "not_called_again", "recycle_today", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
+const ORDER: WaKind[] = ["no_result", "recycle_tomorrow", "reminder_overdue", "not_called_again", "no_activity", "recycle_today", "attention", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data", "leave_approved", "leave_rejected", "general"];
 export function combinedMessage(employeeName: string | null | undefined, groups: { kind: WaKind; count: number; leadId?: string | null; dueAt?: number }[], now: number): string {
   const merged = new Map<WaKind, { count: number; leadId: string | null; dueAt?: number }>();
   for (const g of groups) {

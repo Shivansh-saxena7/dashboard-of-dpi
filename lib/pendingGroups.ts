@@ -9,7 +9,7 @@
 //   new leads           = the Home queue's "NEW" items (untouched, not already in the queue for another reason)
 //   not called again / snooze / visits / data (last 7 days) = the function's own lists
 // Each lead is in ONE group only, in this priority: calls need a result > recycle tomorrow > reminder overdue >
-// no activity 3+ days > not called again > follow-up due > snooze ends > visits > new leads > data.
+// not called again > no activity 3+ days > follow-up due > snooze ends > visits > new leads > data.
 import { isFollowUpOverdue, isPendingResult, isQueueable, queueOrder, recyclingTomorrowCutoffFor, type HomeLead } from "./employeeHome.ts";
 import type { WaKind } from "./whatsappNotify.ts";
 
@@ -73,7 +73,7 @@ export function rawSets(m: PendingMember, calendar: Calendar, now: number = Date
   };
 }
 
-export const PRIORITY: WaKind[] = ["no_result", "recycle_tomorrow", "reminder_overdue", "no_activity", "not_called_again", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data"];
+export const PRIORITY: WaKind[] = ["no_result", "recycle_tomorrow", "reminder_overdue", "not_called_again", "no_activity", "followups_due", "snooze_today", "visits_today", "assigned", "assigned_data"];
 
 // The message groups: each lead in one group only (first in PRIORITY), count > 0 only.
 export function pendingGroups(m: PendingMember, calendar: Calendar, now: number = Date.now()): PendingGroup[] {

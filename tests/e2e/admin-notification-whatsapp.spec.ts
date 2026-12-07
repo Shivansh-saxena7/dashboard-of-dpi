@@ -344,6 +344,22 @@ test("late follow-ups in two blocks: reminder overdue vs no activity for 3+ days
   await expect(page.getByTestId(`wa-all-${E_A}`)).toContainText(String(sum));
 });
 
+test("priority: a late lead that is also 'not called again' goes to not called again, and that block comes before no activity", async ({ page, context }, info) => {
+  await setup(context, page);
+  // two leads, no activity for 4 days, no reminder: both late (no activity); L5 is also on the not-called-again list
+  const stale = (id: string) => [id, "NOT_CONNECTED", "LEADS", null, 0, false, null, iso(NOW - 4 * 86400e3), null, iso(NOW - 9 * 86400e3), iso(NOW - 4 * 86400e3), 1, iso(NOW - 4 * 86400e3 - 60000), iso(NOW - 8 * 86400e3), null];
+  const L4 = "88888888-8888-4888-8888-888888888884", L5 = "88888888-8888-4888-8888-888888888885";
+  await waMocks(context, "ok", { [E_A]: "919876543210" }, [member(E_A, "Fake Alpha Person", { sla: [stale(L4), stale(L5)], not_called_again: [L5] }), member(E_B, "Fake Beta Person"), member(E_C, "Fake Gamma Person")]);
+  await page.goto("/admin/notifications");
+  await page.getByTestId("wa-btn-101").click();
+  const t = await page.getByTestId("wa-sheet").getByTestId("wa-text").inputValue();
+  expect(t).toContain(`🔁 *1 lead not called again*\nThis lead was not connected 3+ days ago. Please call again\n👉 https://dashboard.divyapadma.com/leads?openLead=${L5}`);
+  expect(t).toContain(`⏳ *1 lead with no activity for 3+ days*\nPlease call or update the status\n👉 https://dashboard.divyapadma.com/leads?openLead=${L4}`);
+  expect(t.indexOf("not called again")).toBeLessThan(t.indexOf("no activity"));
+  expect(t.split(L5).length).toBe(2); // L5 once only
+  await page.screenshot({ path: `${WSHOTS}/priority-${info.project.name}.png` });
+});
+
 test("an older function (without the v3 lists) -> buttons off, no message", async ({ page, context }) => {
   await setup(context, page);
   const old = LIVE.map((m) => { const c = { ...m } as Record<string, unknown>; delete c.on_leave; return c; });
