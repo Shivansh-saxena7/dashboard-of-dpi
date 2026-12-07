@@ -71,6 +71,13 @@ for (const { path, role } of LAYOUTS) {
     await expect(page.getByTestId("connection-retry-notice")).toBeVisible({ timeout: 30000 });
     expect(visited.filter((p) => p.startsWith("/login"))).toEqual([]);
     expect(new URL(page.url()).pathname).toBe(path);
+    // 2026-12-07: a 44px close (X) hides the notice
+    const close = page.getByTestId("connection-retry-close");
+    const box = await close.boundingBox();
+    expect(Math.round(box!.width)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44);
+    await close.click();
+    await expect(page.getByTestId("connection-retry-notice")).toHaveCount(0);
   });
 
   test(`${path}: a real wrong role still goes to Home`, async ({ context, page }) => {
