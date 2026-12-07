@@ -2,7 +2,7 @@ import AppBackdrop from "@/components/AppBackdrop";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Toaster } from "react-hot-toast";
+import AppToaster from "@/components/AppToaster";
 import UpdateAvailableBanner from "@/components/UpdateAvailableBanner";
 import GlobalErrorReporter from "@/components/GlobalErrorReporter";
 import SessionExpiredGate from "@/components/SessionExpiredGate";
@@ -93,31 +93,7 @@ export default function RootLayout({
 
       <GlobalErrorReporter />
 
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          duration: 3000,
-          style: {
-            borderRadius: "14px",
-            background: "#0f172a",
-            color: "#fff",
-            fontWeight: "600",
-            padding: "14px 18px",
-          },
-          success: {
-            style: {
-              background: "#16a34a",
-              color: "#fff",
-            },
-          },
-          error: {
-            style: {
-              background: "#dc2626",
-              color: "#fff",
-            },
-          },
-        }}
-      />
+      <AppToaster />
 
     </body>
   </html>

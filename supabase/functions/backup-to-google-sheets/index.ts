@@ -2,6 +2,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createMonitoredClient, withMonitoring } from "../_shared/monitoring.ts";
+import { runInBackground, type RunOutcome } from "../_shared/backgroundRun.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.0";
 
 // Free-tier disaster-recovery backup — Supabase's free plan has no
@@ -261,7 +262,9 @@ function formatDate(iso: string | null): string {
   });
 }
 
-serve(withMonitoring("backup-to-google-sheets", async () => {
+// One full backup attempt (2026-12-07: was the serve() handler). Returns the outcome; the run-log row, the failure
+// notification and the heartbeat are written by runInBackground's deps below, once per run (not per attempt).
+async function backupOnce(): Promise<RunOutcome> {
   try {
     const supabase = createMonitoredClient("backup-to-google-sheets");
 
@@ -574,19 +577,11 @@ serve(withMonitoring("backup-to-google-sheets", async () => {
     try {
       const supabaseLog = createMonitoredClient("backup-to-google-sheets");
 
-      await supabaseLog.from("backup_run_log").insert({
-        status: runStatus,
-        tabs_written: allTabNames.length,
-        tabs_created: missingTabs.length,
-        total_leads_backed_up: (leads || []).length,
-        discrepancies: discrepancies.length > 0 ? discrepancies : null
-      });
-
       if (discrepancies.length > 0) {
         const { data: activeAdmins } = await supabaseLog
           .from("employees")
           .select("id, name")
-          .eq("role", "admin")
+          .in("role", ["admin", "super_admin"])
           .eq("is_active", true);
 
         const tabList = discrepancies
@@ -608,39 +603,31 @@ serve(withMonitoring("backup-to-google-sheets", async () => {
       console.error("backup-to-google-sheets: run-log/discrepancy-notify failed:", logError.message);
     }
 
-    return new Response(
-      JSON.stringify({
-        success: discrepancies.length === 0,
-        status: runStatus,
-        tabsWritten: allTabNames.length,
-        tabsCreated: missingTabs.length,
-        totalLeadsBackedUp: (leads || []).length,
-        discrepancies
-      }),
-      { headers: { "Content-Type": "application/json" }, status: 200 }
-    );
+    return {
+      status: runStatus,
+      fields: {
+        tabs_written: allTabNames.length,
+        tabs_created: missingTabs.length,
+        total_leads_backed_up: (leads || []).length,
+        discrepancies: discrepancies.length > 0 ? discrepancies : null
+      }
+    };
   } catch (error: any) {
-    console.error("backup-to-google-sheets failed:", error.message);
+    console.error("backup-to-google-sheets attempt failed:", error.message);
+    return { status: "FAILED", fields: {}, error: String(error.message).slice(0, 1000) };
+  }
+}
 
-    // A disaster-recovery backup that fails silently defeats its own
-    // purpose — retrying (above) absorbs a transient blip, but if the
-    // run still fails after retries, Admin needs to know today, not
-    // whenever someone happens to check the Sheet. Best-effort: uses
-    // its own client (a Supabase-connectivity failure would already
-    // have been the thing that failed above), and never lets a
-    // notification-insert error mask the real one being reported back.
+// A disaster-recovery backup that fails silently defeats its own purpose: after the last attempt fails, Admin is told
+// today (notification), not whenever someone checks the Sheet. Best-effort, never masks the run-log row.
+async function notifyFailed(message: string) {
     try {
       const supabase = createMonitoredClient("backup-to-google-sheets");
-
-      await supabase.from("backup_run_log").insert({
-        status: "FAILED",
-        error: error.message
-      });
 
       const { data: activeAdmins } = await supabase
         .from("employees")
         .select("id, name")
-        .eq("role", "admin")
+        .in("role", ["admin", "super_admin"])
         .eq("is_active", true);
 
       for (const admin of activeAdmins || []) {
@@ -648,7 +635,7 @@ serve(withMonitoring("backup-to-google-sheets", async () => {
           employee_id: admin.id,
           employee_name: admin.name || "",
           title: "Google Sheets backup failed",
-          message: `Tonight's disaster-recovery backup to Google Sheets did not complete: ${error.message}`,
+          message: `Tonight's disaster-recovery backup to Google Sheets did not complete: ${message}`,
           type: "BACKUP_FAILED",
           is_read: false
         });
@@ -656,10 +643,41 @@ serve(withMonitoring("backup-to-google-sheets", async () => {
     } catch (notifyError: any) {
       console.error("backup-to-google-sheets: also failed to send failure notification:", notifyError.message);
     }
+}
 
-    return new Response(JSON.stringify({ success: false, message: error.message }), {
-      headers: { "Content-Type": "application/json" },
-      status: 500
-    });
-  }
-}, { heartbeat: true }));
+// pg_cron -> pg_net (30 s timeout) -> here. Answer 202 at once; the backup runs in the background (runInBackground:
+// STARTED row, one retry, final row, heartbeat only on success), so pg_net hanging up can no longer cut a run short.
+serve(withMonitoring("backup-to-google-sheets", async () => {
+  const db = createMonitoredClient("backup-to-google-sheets");
+  const startedAt = new Date().toISOString();
+  const job = runInBackground(backupOnce, {
+    insertStarted: async () => {
+      const { data, error } = await db.from("backup_run_log").insert({ status: "STARTED" }).select("id").single();
+      if (error) throw new Error(error.message); // e.g. the STARTED status SQL not applied yet -> final row inserted instead
+      return data.id;
+    },
+    finish: async (id, outcome) => {
+      const row = { status: outcome.status, error: outcome.error ?? null, finished_at: new Date().toISOString(), ...outcome.fields };
+      if (id) {
+        const { error } = await db.from("backup_run_log").update(row).eq("id", id);
+        if (error) throw new Error(error.message);
+      } else {
+        // before the run-log SQL: the old columns only (no finished_at), the old way
+        const { finished_at: _f, ...old } = row;
+        const { error } = await db.from("backup_run_log").insert(old);
+        if (error) throw new Error(error.message);
+      }
+      if (outcome.status === "FAILED") await notifyFailed(outcome.error ?? "unknown error");
+    },
+    heartbeat: async () => {
+      const { error } = await db.from("cron_heartbeats").update({ last_succeeded_at: new Date().toISOString() }).eq("function_name", "backup-to-google-sheets");
+      if (error) throw new Error(error.message);
+    },
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    log: (m) => console.error(`backup-to-google-sheets: ${m}`)
+  });
+  // @ts-ignore EdgeRuntime is a Supabase Edge Runtime global
+  if (typeof EdgeRuntime !== "undefined" && EdgeRuntime.waitUntil) EdgeRuntime.waitUntil(job);
+  else await job;
+  return new Response(JSON.stringify({ accepted: true, started_at: startedAt }), { headers: { "Content-Type": "application/json" }, status: 202 });
+}));

@@ -106,7 +106,7 @@ eq("write requests", [rf.isWriteRequest("POST", "rpc/log_lead_update_atomic"), r
   if (!page.includes('.eq("reviewed", false)')) problems.push("System Health must load unreviewed rows only");
   if (!/\.eq\("reviewed", true\)[\s\S]{0,200}\.range\(/.test(page)) problems.push("reviewed rows must be paged with range()");
   if (!page.includes("groupAnomalies(rows)")) problems.push("System Health must group rows");
-  if (!page.includes("Mark group reviewed")) problems.push("a group must be reviewable in one go");
+  if (!page.includes("Mark as resolved")) problems.push("a group must be resolvable in one go"); // 2026-12-07: was "Mark group reviewed"
   if (/^import /m.test(read("lib/reportingFetch.ts"))) problems.push("lib/reportingFetch.ts must stay import-free (Edge Functions load it)");
   const rce = read("lib/reportClientError.ts");
   if (!rce.includes("isNetworkErrorMessage(message)")) problems.push("reportClientError must treat network failures as info");

@@ -10,6 +10,14 @@ import { useWorkingCalendar } from "@/lib/useWorkingCalendar";
 import { isPendingMemberV3, type PendingMember } from "@/lib/pendingGroups";
 
 export const PENDING_TIMEOUT_MS = 8000;
+export const PENDING_RETRY_DELAY_MS = 1500;
+// Retry only a slow or dropped call: statement timeout, abort, network; never 42501 (refused) or a missing function.
+export function isRetryable(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "57014") return true;
+  if (error.code === "42501" || error.code === "PGRST202" || error.code === "42883") return false;
+  return !error.code || /abort|fetch|network|load failed/i.test(error.message ?? "");
+}
 export type PendingState = "loading" | "ok" | "off";
 export type { PendingMember } from "@/lib/pendingGroups";
 
@@ -19,22 +27,30 @@ export function useEmployeePending() {
   const [state, setState] = useState<PendingState>("loading");
   const load = useCallback(async () => {
     setState("loading");
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), PENDING_TIMEOUT_MS);
-    try {
-      const { data, error } = await supabase.rpc("get_admin_employee_pending").abortSignal(ctrl.signal);
-      const list = (data as { members?: unknown[] } | null)?.members;
-      if (error || !Array.isArray(list) || !list.every(isPendingMemberV3)) {
-        setState("off");
-        return;
+    // A slow moment (statement timeout 57014, network blip, our 8 s abort) gets ONE quiet retry before "off";
+    // a refusal (not an admin) or an older function version does not.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), PENDING_TIMEOUT_MS);
+      let retryable = true;
+      try {
+        const { data, error } = await supabase.rpc("get_admin_employee_pending").abortSignal(ctrl.signal);
+        const list = (data as { members?: unknown[] } | null)?.members;
+        if (!error && Array.isArray(list) && list.every(isPendingMemberV3)) {
+          setMembers(list as PendingMember[]);
+          setState("ok");
+          return;
+        }
+        retryable = Boolean(error) && isRetryable(error);
+      } catch {
+        retryable = true;
+      } finally {
+        clearTimeout(timer);
       }
-      setMembers(list as PendingMember[]);
-      setState("ok");
-    } catch {
-      setState("off");
-    } finally {
-      clearTimeout(timer);
+      if (!retryable || attempt === 1) break;
+      await new Promise((r) => setTimeout(r, PENDING_RETRY_DELAY_MS));
     }
+    setState("off");
   }, []);
   useEffect(() => {
     void load();

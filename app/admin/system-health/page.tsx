@@ -15,7 +15,7 @@ import GuardHeldLeadsCard from "@/components/GuardHeldLeadsCard";
 //
 // Unreviewed rows only, all of them (fetchAllRows, count-checked), grouped: one source + message = one card
 // (lib/anomalyGroups.ts). Errors first, then failed writes, then other warnings. Guard / shadow records and info rows
-// (network blips, call-return records) sit in "Activity" as counts. A group is marked reviewed in one go; groups not
+// (network blips, call-return records) sit in "Activity" as counts. A group is marked resolved in one go (optional note, 2026-12-07); groups not
 // seen for STALE_DAYS days can be cleared together. Reviewed rows are read a page at a time.
 
 const REVIEWED_PAGE_SIZE = 50;
@@ -28,7 +28,13 @@ interface ReviewedRow {
   last_seen_at: string;
   reviewed_at: string | null;
   reviewed_by_employee: { name: string } | null;
+  review_note?: string | null;
+  auto_resolved?: boolean;
 }
+
+// The note / auto-resolved columns come with supabase/sql/2026-12-07_anomaly_resolve.sql; until it is applied the page
+// works as before (no note saved, no "Auto-resolved" label).
+const missingColumn = (e: { code?: string; message?: string } | null) => Boolean(e) && (e!.code === "PGRST204" || e!.code === "42703" || /review_note|auto_resolved/.test(e!.message ?? ""));
 
 const fmt = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -70,13 +76,17 @@ export default function SystemHealthPage() {
 
   async function loadReviewed(page: number) {
     const from = page * REVIEWED_PAGE_SIZE;
-    const { data, count, error } = await supabase
-      .from("system_anomaly_log")
-      .select("id, source, severity, message, last_seen_at, reviewed_at, reviewed_by_employee:employees!system_anomaly_log_reviewed_by_fkey(name)", { count: "exact" })
-      .eq("reviewed", true)
-      .order("reviewed_at", { ascending: false, nullsFirst: false })
-      .order("id")
-      .range(from, from + REVIEWED_PAGE_SIZE - 1);
+    const base = "id, source, severity, message, last_seen_at, reviewed_at, reviewed_by_employee:employees!system_anomaly_log_reviewed_by_fkey(name)";
+    const query = (cols: string) =>
+      supabase
+        .from("system_anomaly_log")
+        .select(cols, { count: "exact" })
+        .eq("reviewed", true)
+        .order("reviewed_at", { ascending: false, nullsFirst: false })
+        .order("id")
+        .range(from, from + REVIEWED_PAGE_SIZE - 1);
+    let { data, count, error } = await query(`${base}, review_note, auto_resolved`);
+    if (missingColumn(error)) ({ data, count, error } = await query(base));
     if (!error) {
       setReviewed((data || []) as unknown as ReviewedRow[]);
       setReviewedTotal(count ?? 0);
@@ -92,7 +102,7 @@ export default function SystemHealthPage() {
     return data?.id ?? null;
   }
 
-  async function markReviewed(ids: string[], busy: string, doneText: string) {
+  async function markReviewed(ids: string[], busy: string, doneText: string, note?: string) {
     if (ids.length === 0) return;
     setBusyKey(busy);
     try {
@@ -103,13 +113,17 @@ export default function SystemHealthPage() {
       }
       const at = new Date().toISOString();
       for (const chunk of chunkIds(ids)) {
-        const { error } = await supabase
-          .from("system_anomaly_log")
-          .update({ reviewed: true, reviewed_at: at, reviewed_by: employeeId })
-          .in("id", chunk)
-          .eq("reviewed", false);
+        const fields: Record<string, unknown> = { reviewed: true, reviewed_at: at, reviewed_by: employeeId };
+        const trimmed = note?.trim();
+        if (trimmed) fields.review_note = trimmed.slice(0, 500);
+        const update = (f: Record<string, unknown>) => supabase.from("system_anomaly_log").update(f).in("id", chunk).eq("reviewed", false);
+        let { error } = await update(fields);
+        if (error && trimmed && missingColumn(error)) {
+          delete fields.review_note; // note column not there yet: resolve anyway, without the note
+          ({ error } = await update(fields));
+        }
         if (error) {
-          toast.error("Failed to mark reviewed.");
+          toast.error("Failed to mark resolved.");
           return;
         }
       }
@@ -139,7 +153,7 @@ export default function SystemHealthPage() {
   const tabButton = (key: typeof tab, label: string) => (
     <button
       onClick={() => setTab(key)}
-      className={`h-9 px-3.5 rounded-xl text-xs font-bold transition ${tab === key ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600"}`}
+      className={`h-11 px-3.5 rounded-xl text-xs font-bold transition ${tab === key ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600"}`}
     >
       {label}
     </button>
@@ -180,18 +194,18 @@ export default function SystemHealthPage() {
       <div className="flex items-center gap-2 flex-wrap">
         {tabButton("issues", `Issues (${issues.length})`)}
         {tabButton("activity", `Activity (${activity.length})`)}
-        {tabButton("reviewed", "Reviewed")}
+        {tabButton("reviewed", "Resolved")}
         {tab !== "reviewed" && stale.length > 0 && (
           <button
             onClick={() => {
-              if (window.confirm(`Mark ${stale.length} group(s) not seen for ${STALE_DAYS}+ days as reviewed?`)) {
-                void markReviewed(staleIds, "stale", `Marked ${stale.length} old group(s) reviewed.`);
+              if (window.confirm(`Mark ${stale.length} group(s) not seen for ${STALE_DAYS}+ days as resolved?`)) {
+                void markReviewed(staleIds, "stale", `Marked ${stale.length} old group(s) resolved.`, `Not seen for ${STALE_DAYS}+ days`);
               }
             }}
             disabled={busyKey !== null}
-            className="ml-auto h-9 px-3.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            className="ml-auto min-h-11 px-3.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
-            {busyKey === "stale" ? "..." : `Mark ${stale.length} group(s) older than ${STALE_DAYS} days reviewed`}
+            {busyKey === "stale" ? "..." : `Mark ${stale.length} group(s) older than ${STALE_DAYS} days resolved`}
           </button>
         )}
       </div>
@@ -210,7 +224,7 @@ export default function SystemHealthPage() {
                 open={openKey === g.key}
                 busy={busyKey === g.key}
                 onToggle={() => setOpenKey(openKey === g.key ? null : g.key)}
-                onReview={() => markReviewed(g.ids, g.key, `Marked ${g.rows} row(s) reviewed.`)}
+                onReview={(note) => markReviewed(g.ids, g.key, `Marked ${g.rows} row(s) resolved.`, note)}
               />
             ))}
           </div>
@@ -230,11 +244,11 @@ export default function SystemHealthPage() {
                 <span className="shrink-0 text-[11px] font-bold text-slate-500">x{g.occurrences}</span>
                 <span className="hidden sm:inline shrink-0 text-[11px] text-slate-400">last {fmt(g.lastSeen)}</span>
                 <button
-                  onClick={() => markReviewed(g.ids, g.key, `Marked ${g.rows} row(s) reviewed.`)}
+                  onClick={() => markReviewed(g.ids, g.key, `Marked ${g.rows} row(s) resolved.`)}
                   disabled={busyKey !== null}
-                  className="shrink-0 text-[11px] font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-50"
+                  className="shrink-0 min-h-11 px-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-50"
                 >
-                  {busyKey === g.key ? "..." : "Mark reviewed"}
+                  {busyKey === g.key ? "..." : "Mark resolved"}
                 </button>
               </div>
             ))}
@@ -243,20 +257,22 @@ export default function SystemHealthPage() {
       ) : (
         <div className="space-y-3">
           {reviewed.length === 0 ? (
-            <p className="text-sm text-slate-400 px-1">Nothing reviewed yet.</p>
+            <p className="text-sm text-slate-400 px-1">Nothing resolved yet.</p>
           ) : (
             <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100">
               {reviewed.map((r) => (
-                <div key={r.id} className="px-4 py-2.5">
+                <div key={r.id} className="px-4 py-2.5" data-testid="resolved-row">
                   <p className="text-xs font-semibold text-slate-600">
                     {r.source} · {r.severity}
+                    {r.auto_resolved && <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700 border border-green-200">Auto-resolved</span>}
                   </p>
                   <p className="truncate text-[11px] text-slate-400">{r.message}</p>
                   <p className="text-[11px] text-slate-400">
                     Last seen {fmt(r.last_seen_at)}
-                    {r.reviewed_at ? ` · reviewed ${fmt(r.reviewed_at)}` : ""}
-                    {r.reviewed_by_employee?.name ? ` by ${r.reviewed_by_employee.name}` : ""}
+                    {r.reviewed_at ? ` · resolved ${fmt(r.reviewed_at)}` : ""}
+                    {r.reviewed_by_employee?.name ? ` by ${r.reviewed_by_employee.name}` : r.auto_resolved ? " by the app" : ""}
                   </p>
+                  {r.review_note && <p className="text-[11px] text-slate-600">Note: {r.review_note}</p>}
                 </div>
               ))}
             </div>
@@ -269,7 +285,7 @@ export default function SystemHealthPage() {
               <button
                 onClick={() => setReviewedPage((p) => Math.max(0, p - 1))}
                 disabled={reviewedPage === 0}
-                className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                className="h-11 w-11 flex items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"
                 aria-label="Previous page"
               >
                 <ChevronLeft size={14} />
@@ -277,7 +293,7 @@ export default function SystemHealthPage() {
               <button
                 onClick={() => setReviewedPage((p) => p + 1)}
                 disabled={(reviewedPage + 1) * REVIEWED_PAGE_SIZE >= reviewedTotal}
-                className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                className="h-11 w-11 flex items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"
                 aria-label="Next page"
               >
                 <ChevronRight size={14} />
@@ -290,7 +306,9 @@ export default function SystemHealthPage() {
   );
 }
 
-function IssueCard({ group: g, open, busy, onToggle, onReview }: { group: AnomalyGroup; open: boolean; busy: boolean; onToggle: () => void; onReview: () => void }) {
+function IssueCard({ group: g, open, busy, onToggle, onReview }: { group: AnomalyGroup; open: boolean; busy: boolean; onToggle: () => void; onReview: (note: string) => void }) {
+  const [resolving, setResolving] = useState(false);
+  const [note, setNote] = useState("");
   const tone = g.isError ? "border-red-200" : g.isWriteFailure ? "border-orange-200" : "border-amber-200";
   return (
     <div className={`rounded-2xl bg-white border shadow-[0_2px_10px_rgba(15,23,42,0.05)] p-4 ${tone}`}>
@@ -311,15 +329,52 @@ function IssueCard({ group: g, open, busy, onToggle, onReview }: { group: Anomal
             {g.rows > 1 ? ` in ${g.rows} rows` : ""}
           </span>
         </div>
-        <button
-          onClick={onReview}
-          disabled={busy}
-          className="flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg px-2.5 py-1 transition disabled:opacity-50 shrink-0"
-        >
-          <Check size={12} />
-          {busy ? "..." : "Mark group reviewed"}
-        </button>
+        {!resolving && (
+          <button
+            data-testid="resolve-open"
+            onClick={() => setResolving(true)}
+            disabled={busy}
+            className="flex min-h-11 items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg px-3 transition disabled:opacity-50 shrink-0"
+          >
+            <Check size={12} />
+            {busy ? "..." : "Mark as resolved"}
+          </button>
+        )}
       </div>
+
+      {resolving && (
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center" data-testid="resolve-form">
+          <input
+            data-testid="resolve-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+            placeholder="Note (optional), e.g. what fixed it"
+            aria-label="Resolution note (optional)"
+            className="min-h-11 flex-1 rounded-lg border border-slate-200 px-3 text-sm text-slate-700 focus:border-slate-400 focus:outline-none"
+          />
+          <div className="flex gap-2">
+            <button
+              data-testid="resolve-confirm"
+              onClick={() => onReview(note)}
+              disabled={busy}
+              className="min-h-11 flex-1 rounded-lg bg-slate-900 px-4 text-xs font-bold text-white disabled:opacity-50 sm:flex-none"
+            >
+              {busy ? "..." : "Resolve"}
+            </button>
+            <button
+              onClick={() => {
+                setResolving(false);
+                setNote("");
+              }}
+              disabled={busy}
+              className="min-h-11 flex-1 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 sm:flex-none"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       <p className="text-sm text-slate-700 mt-2 leading-relaxed">{g.message}</p>
       <p className="text-[11px] text-slate-400 mt-1">

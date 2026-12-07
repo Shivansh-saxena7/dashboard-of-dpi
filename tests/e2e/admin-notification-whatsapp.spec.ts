@@ -234,6 +234,41 @@ for (const mode of ["live-off", "missing"] as const) {
   });
 }
 
+// 2026-12-07: a slow moment (statement timeout 57014) gets one quiet retry (after 1.5 s); a refusal (42501) none.
+// Dev mode mounts the page twice (React strict mode), so this looks at the 1.5 s retry gap, not at a call count.
+const retryGap = (times: number[]) => times.some((t, i) => i > 0 && t - times[i - 1] >= 1300);
+test("live counts: one statement timeout -> one quiet retry, counts shown", async ({ page, context }) => {
+  await setup(context, page);
+  await waMocks(context, "ok");
+  let calls = 0;
+  await context.route(`${FAKE_SUPABASE}/rest/v1/rpc/get_admin_employee_pending`, (route) => {
+    calls += 1;
+    if (calls === 1) return route.fulfill(json({ code: "57014", message: "canceling statement due to statement timeout" }, 500));
+    return route.fallback();
+  });
+  await page.goto("/admin/notifications");
+  await expect(page.getByTestId("wa-btn-101")).toBeEnabled();
+  await expect(page.getByTestId("wa-bar-off")).toHaveCount(0);
+});
+
+for (const [code, status, retried] of [["57014", 500, true], ["42501", 403, false]] as const) {
+  test(`live counts: ${code} every time -> friendly message; ${retried ? "retried once" : "not retried"}`, async ({ page, context }) => {
+    await setup(context, page);
+    await waMocks(context, "ok");
+    const times: number[] = [];
+    await context.route(`${FAKE_SUPABASE}/rest/v1/rpc/get_admin_employee_pending`, (route) => {
+      times.push(Date.now());
+      return route.fulfill(json({ code, message: code === "57014" ? "canceling statement due to statement timeout" : "not allowed" }, status));
+    });
+    await page.goto("/admin/notifications");
+    await expect(page.getByTestId("wa-bar-off")).toContainText("Live counts unavailable. Try again.");
+    await expect(page.getByTestId("wa-btn-101")).toBeDisabled();
+    await page.waitForTimeout(3000);
+    expect(retryGap(times)).toBe(retried);
+    expect(times.length).toBeLessThanOrEqual(retried ? 4 : 2); // at most one retry per page load (x2 in dev)
+  });
+}
+
 test("Employees page: WhatsApp numbers box, wrong number error, Save all with +91", async ({ page, context }, info) => {
   await setup(context, page);
   state.staff = [
