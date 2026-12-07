@@ -16,6 +16,7 @@ import BookingCelebrationModal from "./BookingCelebrationModal";
 import TimersPausedBanner from "./TimersPausedBanner";
 import LeaderboardPopupModal from "./LeaderboardPopupModal";
 import { getEmployeeTabs } from "./EmployeeTabBar";
+import { HEADER_POLL_MS, startVisibleInterval } from "@/lib/visibleInterval";
 import { getISTParts, ymd, formatShortDate, getMostRecentCompletedWeek, weekEndKey } from "@/lib/leaderboardWeek";
 
 const playfair = Playfair_Display({ subsets: ["latin"], weight: ["600", "700"] });
@@ -270,11 +271,12 @@ useEffect(() => {
     };
 
     checkCelebrationCatchup();
-    const interval = setInterval(checkCelebrationCatchup, 2 * 60 * 1000);
+    // 2026-12-07 (egress): every 5 minutes, only while the tab is visible, plus once when it comes back.
+    const stopPolling = startVisibleInterval(checkCelebrationCatchup, HEADER_POLL_MS);
 
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, []);
 
@@ -384,11 +386,12 @@ useEffect(() => {
     };
 
     checkLeaderboardPopups();
-    const interval = setInterval(checkLeaderboardPopups, 60000);
+    // 2026-12-07 (egress): 5 minutes (each catch-window is 10 minutes long), only while visible, once on return.
+    const stopPolling = startVisibleInterval(checkLeaderboardPopups, HEADER_POLL_MS);
 
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [myEmployeeId, myDepartment, leaderboardPopup]);
 
