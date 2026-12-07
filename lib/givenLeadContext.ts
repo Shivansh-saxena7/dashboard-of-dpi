@@ -37,7 +37,8 @@ export function givenFeatureUnavailable(error: { code?: string | null } | null |
 // Session cache: reopening the Leads page does not call the database again for a minute.
 export const GIVEN_CACHE_MS = 60 * 1000;
 export const GIVEN_OFF_CACHE_MS = 5 * 60 * 1000;
-export const GIVEN_FOCUS_THROTTLE_MS = 10 * 1000;
+// 2026-12-07 (egress): coming back to the tab (e.g. from the dialer) asks again at most once a minute; a save still refreshes.
+export const GIVEN_FOCUS_THROTTLE_MS = 60 * 1000;
 
 export interface GivenCacheEntry {
   at: number;

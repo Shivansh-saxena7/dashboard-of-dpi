@@ -328,7 +328,7 @@ async function backupOnce(): Promise<RunOutcome> {
         supabase
           .from("lead_history")
           .select(
-            "id, lead_id, employee_id, assigned_at, is_active, outcome, outcome_at, ended_reason, reassign_note, recycle_reason, call_count, first_call_at, first_whatsapp_at, assigned_by_type, assigned_by_employee_id, last_activity_at, paused_until, pause_reason, pause_note"
+            "id, lead_id, employee_id, is_active, outcome, outcome_at, ended_reason, reassign_note, recycle_reason, call_count, first_call_at, first_whatsapp_at, assigned_by_type, assigned_by_employee_id, last_activity_at, paused_until, pause_reason, pause_note"
           )
           .order("id")
       ),
