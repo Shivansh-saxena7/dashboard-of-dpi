@@ -22,6 +22,7 @@ import GivenLeadContextBox from "./GivenLeadContextBox";
 import PreviousPositiveBox from "./PreviousPositiveBox";
 import { givenBoxVisible, type GivenLeadContext } from "@/lib/givenLeadContext";
 import type { DataPreviousPositive } from "@/lib/dataPreviousPositive";
+import { getCachedNotes, setCachedNotes } from "@/lib/notesCache";
 
 export interface DataDetailLead {
   id: string;
@@ -153,7 +154,14 @@ export default function DataDetailModal({ lead, givenContext, previousPositive, 
     loadNotes();
   }, [lead.leadHistoryId]);
 
-  async function loadNotes() {
+  // force: after a save here. Otherwise a reopen within a minute uses lib/notesCache.ts (cleared on any realtime change).
+  async function loadNotes(force = false) {
+    const cached = force ? null : getCachedNotes<LeadNote>(lead.leadHistoryId);
+    if (cached) {
+      setNotes(cached);
+      setLoadingNotes(false);
+      return;
+    }
     setLoadingNotes(true);
 
     const { data, error } = await supabase
@@ -164,6 +172,7 @@ export default function DataDetailModal({ lead, givenContext, previousPositive, 
 
     if (!error && data) {
       setNotes(data);
+      setCachedNotes(lead.leadHistoryId, data);
     }
 
     setLoadingNotes(false);
@@ -348,7 +357,7 @@ export default function DataDetailModal({ lead, givenContext, previousPositive, 
       setReminderUnit("days");
       setSelectedStatus(null);
       setContactMethod("CRM_CALL");
-      loadNotes();
+      loadNotes(true);
 
     } catch (err) {
       console.log(err);

@@ -23,6 +23,7 @@ import ResumeCallStrip from "./ResumeCallStrip";
 import { normalizeMobile } from "@/lib/normalizeMobile";
 import { istDateStringToRangeStartUTC, istDateStringToRangeEndUTC } from "@/lib/istTime";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
+import { clearNotesCache } from "@/lib/notesCache";
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
 import ReassignedJourneySheet from "./ReassignedJourneySheet";
 import { useNeedsYourCall } from "@/lib/useNeedsYourCall";
@@ -209,6 +210,7 @@ export default function DataList({ employeeId }: DataListProps) {
         { event: "*", schema: "public", table: "leads", filter: `current_owner_id=eq.${employeeId}` },
         () => {
           if (cancelled) return;
+          clearNotesCache();
           loadLeads();
         }
       )
@@ -217,6 +219,7 @@ export default function DataList({ employeeId }: DataListProps) {
         { event: "*", schema: "public", table: "lead_history", filter: `employee_id=eq.${employeeId}` },
         (payload) => {
           if (cancelled) return;
+          clearNotesCache();
           const row = (payload.new || {}) as { lead_id?: string; is_active?: boolean };
           if (row.is_active === false && row.lead_id) {
             const goneId = row.lead_id;

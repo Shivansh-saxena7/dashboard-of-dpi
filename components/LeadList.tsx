@@ -38,6 +38,7 @@ import { useTodayReminders } from "@/lib/todayReminders";
 import { extraFilterFromParam, extraFilterLeads, EXTRA_FILTER_LABELS, type ExtraFilter } from "@/lib/leadListFilters";
 import { useRemindedLeads } from "@/lib/useRemindedLeads";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
+import { clearNotesCache } from "@/lib/notesCache";
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
 import ReassignedJourneySheet from "./ReassignedJourneySheet";
 import { GIVEN_BY_ADMIN_FILTER, givenFilterCount, givenFilterLeads } from "@/lib/givenLeadContext";
@@ -339,6 +340,8 @@ export default function LeadList({ employeeId }: LeadListProps) {
     let breachPending = false;
     const scheduleReload = (breach: boolean) => {
       if (cancelled) return;
+      clearNotesCache(); // a change on this employee's leads: no cached notes may be shown stale
+
       if (breach) breachPending = true;
       if (reloadTimer) clearTimeout(reloadTimer);
       reloadTimer = setTimeout(() => {

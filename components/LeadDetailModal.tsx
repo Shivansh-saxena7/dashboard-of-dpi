@@ -24,6 +24,7 @@ import { buildWhatsAppLink } from "@/lib/buildWhatsAppLink";
 import LeadProjectAssetsSection from "./LeadProjectAssetsSection";
 import CostSheetSection from "./CostSheetSection";
 import LeadExtraDataSection from "./LeadExtraDataSection";
+import { getCachedNotes, setCachedNotes } from "@/lib/notesCache";
 
 export interface LeadDetailLead {
   id: string;
@@ -180,7 +181,14 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
     setLoadingTransfer(false);
   }
 
-  async function loadNotes() {
+  // force: after a save here. Otherwise a reopen within a minute uses lib/notesCache.ts (cleared on any realtime change).
+  async function loadNotes(force = false) {
+    const cached = force ? null : getCachedNotes<LeadNote>(lead.leadHistoryId);
+    if (cached) {
+      setNotes(cached);
+      setLoadingNotes(false);
+      return;
+    }
     setLoadingNotes(true);
 
     const { data, error } = await supabase
@@ -191,6 +199,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
 
     if (!error && data) {
       setNotes(data);
+      setCachedNotes(lead.leadHistoryId, data);
     }
 
     setLoadingNotes(false);
@@ -297,7 +306,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
       setReminderUnit("days");
       setSelectedStatus(null);
       setContactMethod("CRM_CALL");
-      loadNotes();
+      loadNotes(true);
 
     } catch (err) {
       console.log(err);
