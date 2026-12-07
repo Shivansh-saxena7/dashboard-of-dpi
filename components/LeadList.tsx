@@ -53,6 +53,7 @@ type SortOption = "NEWEST" | "OLDEST" | "SLA_URGENCY" | "FRESH_FIRST";
 type DateRangeOption = "ALL" | "THIS_WEEK" | "THIS_MONTH" | "CUSTOM";
 
 const SLA_RECHECK_INTERVAL_MS = 30000;
+const REALTIME_RELOAD_DEBOUNCE_MS = 800;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -331,29 +332,43 @@ export default function LeadList({ employeeId }: LeadListProps) {
       supabase.removeChannel(existing);
     }
 
+    // Egress (2026-12-07): one save fires a leads event AND a lead_history event (often more), and each used to reload
+    // the whole list. Events now merge: one reload per burst, REALTIME_RELOAD_DEBOUNCE_MS after the last event (the
+    // breach history only when a lead_history event was in the burst). The reload is the same full read as before.
+    let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+    let breachPending = false;
+    const scheduleReload = (breach: boolean) => {
+      if (cancelled) return;
+      if (breach) breachPending = true;
+      if (reloadTimer) clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(() => {
+        reloadTimer = null;
+        if (cancelled) return;
+        loadLeads();
+        if (breachPending) {
+          breachPending = false;
+          loadSlaBreachHistory();
+        }
+      }, REALTIME_RELOAD_DEBOUNCE_MS);
+    };
+
     const channel = supabase
       .channel(`lead-list-${employeeId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "leads", filter: `current_owner_id=eq.${employeeId}` },
-        () => {
-          if (cancelled) return;
-          loadLeads();
-        }
+        () => scheduleReload(false)
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "lead_history", filter: `employee_id=eq.${employeeId}` },
-        () => {
-          if (cancelled) return;
-          loadLeads();
-          loadSlaBreachHistory();
-        }
+        () => scheduleReload(true)
       )
       .subscribe();
 
     return () => {
       cancelled = true;
+      if (reloadTimer) clearTimeout(reloadTimer);
       supabase.removeChannel(channel);
     };
   }, [employeeId]);
