@@ -271,7 +271,8 @@ const DATE_FMT = new Intl.DateTimeFormat("en-IN", DATE_OPTS);
 
 function formatDate(iso: string | null): string {
   if (!iso) return "";
-  return DATE_FMT.format(new Date(iso));
+  // the cached formatter puts U+202F (narrow no-break space) before am/pm; toLocaleString here gave a plain space
+  return DATE_FMT.format(new Date(iso)).replace(" ", " ");
 }
 
 // The old formatter, kept only for measure mode (to show what it cost).
@@ -591,8 +592,9 @@ async function measurePart(part: number) {
     JSON.stringify({ data: Array.from(built.tabs.values()).map((t) => ({ values: [t.header, ...t.rows] })) })
   );
   const rows: Record<string, number> = {};
-  for (const [k, v] of built.tabs) rows[k.length > 20 ? k.slice(0, 3) + "…" : k] = v.rows.length;
-  return { part, measure: true, formatter_output_identical: same, cpu_ms: st.cpuMs, io_ms: st.ioMs, body_bytes: body.length, tabs: built.tabs.size, rows_total: all.length, rows };
+  for (const [k, v] of built.tabs) rows[`tab${Object.keys(rows).length + 1}`] = v.rows.length; // no employee names in the response
+  const diff = slow.map((s, i) => [s, fast[i]]).filter(([a, b]) => a !== b).slice(0, 2).map(([a, b]) => [JSON.stringify(a), JSON.stringify(b)]);
+  return { part, measure: true, formatter_output_identical: same, diff, cpu_ms: st.cpuMs, io_ms: st.ioMs, body_bytes: body.length, tabs: built.tabs.size, rows_total: all.length, rows };
 }
 
 // A FAILED part tells Admin + Super Admin today. Best-effort, never masks the run-log row.
