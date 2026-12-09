@@ -104,9 +104,9 @@ export default function PayrollLayout({ children }: { children: React.ReactNode 
             menuOpen ? "translate-x-0" : "-translate-x-full"
           } lg:translate-x-0`}
         >
-          <div className="p-5 flex items-center justify-between gap-3 bg-gradient-to-br from-[#F3ECDA] to-[#FBF9F4] border-b border-[#e6d9bb]">
+          <div className="p-5 lg:h-[60px] lg:py-0 lg:px-4 flex items-center justify-between gap-3 bg-gradient-to-r from-[#FBF9F4] to-[#F6EED8] border-b border-[#e6d9bb]">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="relative w-12 h-12 rounded-2xl bg-white shadow-lg overflow-hidden shrink-0">
+              <div className="relative w-12 h-12 lg:w-10 lg:h-10 rounded-2xl lg:rounded-xl bg-white shadow-lg overflow-hidden shrink-0">
                 <Image src="/dpilogo.png" alt="logo" fill className="object-contain scale-150" />
               </div>
               <div className="min-w-0">
@@ -147,7 +147,7 @@ export default function PayrollLayout({ children }: { children: React.ReactNode 
             filter row) pushes this flex item wider than its allotted
             space and the whole page goes into horizontal overflow. */}
         <div className="flex-1 lg:ml-[230px] w-full min-w-0 flex flex-col">
-          <div className="lg:hidden sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200 px-5 h-[60px] flex items-center gap-4">
+          <div className="lg:hidden sticky top-0 z-30 bg-gradient-to-r from-[#FBF9F4]/95 via-[#F6EED8]/95 to-[#EBDDB4]/95 lg:from-[#F6EED8]/95 lg:via-[#F1E5C6]/95 backdrop-blur-xl border-b border-[#e6d9bb] shadow-[0_1px_6px_rgba(156,122,31,0.08)] px-5 h-[60px] flex items-center gap-4">
             <button onClick={() => setMenuOpen(true)} aria-label="Open menu" className="h-11 w-11 -ml-2 flex items-center justify-center rounded-xl">
               <Menu size={26} />
             </button>
