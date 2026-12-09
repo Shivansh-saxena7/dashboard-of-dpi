@@ -107,7 +107,7 @@ export default function AdminWorkReportsPage() {
         <PageHeader
           eyebrow="Overview"
           title="Work Reports"
-          description="Kisi bhi employee ka, kisi bhi din ka work report — full history, kabhi delete nahi hota."
+          description="Any employee's work report for any day — full history, never deleted."
         />
       </div>
 

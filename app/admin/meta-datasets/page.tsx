@@ -168,7 +168,7 @@ export default function MetaDatasetsPage() {
       <PageHeader
         eyebrow="Leads"
         title="Meta Datasets"
-        description="Har Dataset ek Meta Ads campaign/account ko represent karta hai. Project ko is-page-pe nahi, Project Assets page pe ek Dataset se link kiya jaata hai."
+        description="Each Dataset stands for one Meta Ads campaign or account. Projects are linked to a Dataset on the Project Assets page, not here."
       />
 
       <motion.div

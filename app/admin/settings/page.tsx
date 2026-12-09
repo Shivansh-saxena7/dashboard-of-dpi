@@ -1152,9 +1152,8 @@ outline-none
 "
             />
             <p className="text-xs text-slate-400 mt-1.5">
-              Sirf ek on-screen reminder hai ("Post this in: ...") — WhatsApp mein koi specific group ko
-              directly auto-select karna technically possible nahi hai, isliye employee ko manually apni
-              chat-list se group choose karna padega.
+              Only an on-screen reminder ("Post this in: ..."). WhatsApp does not let an app pick a specific
+              group automatically, so the employee chooses the group from their chat list.
             </p>
           </div>
 

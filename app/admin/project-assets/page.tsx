@@ -361,8 +361,8 @@ export default function ProjectAssetsPage() {
                 <h3 className="text-sm font-bold text-slate-700">Meta Dataset</h3>
               </div>
               <p className="text-xs text-slate-400 mb-3">
-                Leads is-project-se genuinely-jab CONNECTED/Follow-up/Visit/Booking hongi, tab is-Dataset-ko
-                Meta Conversions API signal jaayega. Blank = koi signal nahi jaayega is-project-ke-liye.
+                When a lead from this project really reaches Connected / Follow-up / Visit / Booking, this Dataset
+                gets a Meta Conversions API signal. Blank = no signal is sent for this project.
               </p>
               <select
                 value={selectedProject.meta_dataset_id || ""}
