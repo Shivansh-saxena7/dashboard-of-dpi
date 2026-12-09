@@ -109,7 +109,7 @@ export default function BasicPaySetForm({ employeeId, onSaved }: { employeeId: s
             value={newBasicPay}
             onChange={(e) => setNewBasicPay(e.target.value)}
             placeholder="e.g. 30000"
-            className="mt-1 h-10 w-40 rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+            className="mt-1 h-11 w-40 rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
           />
         </div>
         <div>
@@ -119,7 +119,7 @@ export default function BasicPaySetForm({ employeeId, onSaved }: { employeeId: s
         <button
           onClick={handleSetBasicPay}
           disabled={savingPay}
-          className="h-10 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
+          className="h-11 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
         >
           {savingPay ? "Saving..." : "Set Basic Pay"}
         </button>

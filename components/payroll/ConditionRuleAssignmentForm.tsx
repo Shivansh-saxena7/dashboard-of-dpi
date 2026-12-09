@@ -105,7 +105,7 @@ export default function ConditionRuleAssignmentForm({ employeeId, onAssigned }: 
           <select
             value={assignRuleId}
             onChange={(e) => setAssignRuleId(e.target.value)}
-            className="mt-1 h-9 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300"
+            className="mt-1 h-11 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300"
           >
             <option value="">— Unassign —</option>
             {conditionRules.map((r) => (
@@ -122,7 +122,7 @@ export default function ConditionRuleAssignmentForm({ employeeId, onAssigned }: 
         <button
           onClick={handleAssignConditionRule}
           disabled={assigningRule}
-          className="h-9 px-4 rounded-xl bg-rose-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-rose-700 transition"
+          className="h-11 px-4 rounded-xl bg-rose-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-rose-700 transition"
         >
           {assigningRule ? "Saving..." : "Assign"}
         </button>

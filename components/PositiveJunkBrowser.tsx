@@ -258,7 +258,7 @@ function Select({ label: text, value, onChange, options }: { label: string; valu
 
 function Count({ label: text, value, active, onClick }: { label: string; value: number; active: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`rounded-2xl border p-3 text-left ${active ? "border-amber-300 bg-amber-50" : "border-slate-100 bg-white"}`}>
+    <button onClick={onClick} className={`min-h-11 rounded-2xl border p-3 text-left ${active ? "border-amber-300 bg-amber-50" : "border-slate-100 bg-white"}`}>
       <p className="text-xs font-semibold text-slate-500">{text}</p>
       <p className="text-2xl font-bold text-slate-800 tabular-nums">{value}</p>
     </button>
@@ -284,7 +284,7 @@ function RowCard({ row: r, now, checked, onToggle, contact, onHistory }: { row: 
       type="button"
       onClick={onToggle}
       disabled={!selectable(r)}
-      className={`w-full text-left rounded-2xl border p-3 bg-white ${checked ? "border-amber-400 ring-2 ring-amber-200" : "border-slate-200"} ${selectable(r) ? "" : "opacity-60"}`}
+      className={`min-h-11 w-full text-left rounded-2xl border p-3 bg-white ${checked ? "border-amber-400 ring-2 ring-amber-200" : "border-slate-200"} ${selectable(r) ? "" : "opacity-60"}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2">

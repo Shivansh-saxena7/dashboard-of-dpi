@@ -97,7 +97,7 @@ export default function AttendanceDeductionRulesBuilder({ onCreated }: { onCreat
             value={newAttRuleName}
             onChange={(e) => setNewAttRuleName(e.target.value)}
             placeholder="e.g. Late Coming Deduction"
-            className="mt-1 h-9 w-64 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-cyan-100 focus:border-cyan-300"
+            className="mt-1 h-11 w-64 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-cyan-100 focus:border-cyan-300"
           />
         </div>
         <div>
@@ -105,7 +105,7 @@ export default function AttendanceDeductionRulesBuilder({ onCreated }: { onCreat
           <select
             value={newAttRuleType}
             onChange={(e) => setNewAttRuleType(e.target.value as AttendanceRuleType)}
-            className="mt-1 h-9 w-48 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-cyan-100 focus:border-cyan-300"
+            className="mt-1 h-11 w-48 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-cyan-100 focus:border-cyan-300"
           >
             <option value="LATE_COMING_THRESHOLD">Late Coming</option>
             <option value="SANDWICH_LEAVE">Sandwich Leave</option>
@@ -114,7 +114,7 @@ export default function AttendanceDeductionRulesBuilder({ onCreated }: { onCreat
         <button
           onClick={handleCreateAttendanceRule}
           disabled={savingAttRule}
-          className="h-9 px-4 rounded-xl bg-cyan-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-cyan-700 transition"
+          className="h-11 px-4 rounded-xl bg-cyan-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-cyan-700 transition"
         >
           {savingAttRule ? "Creating..." : "Create Rule"}
         </button>

@@ -106,7 +106,7 @@ export default function CommissionAssignmentForm({ employeeId, onAssigned }: { e
           <select
             value={assignPlanId}
             onChange={(e) => setAssignPlanId(e.target.value)}
-            className="mt-1 h-9 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
+            className="mt-1 h-11 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
           >
             <option value="">— Unassign —</option>
             {commissionPlans.map((p) => (
@@ -123,7 +123,7 @@ export default function CommissionAssignmentForm({ employeeId, onAssigned }: { e
         <button
           onClick={handleAssignCommissionPlan}
           disabled={assigningPlan}
-          className="h-9 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-700 transition"
+          className="h-11 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-700 transition"
         >
           {assigningPlan ? "Saving..." : "Assign"}
         </button>

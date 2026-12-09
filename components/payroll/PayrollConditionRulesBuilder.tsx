@@ -149,7 +149,7 @@ export default function PayrollConditionRulesBuilder({ onCreated }: { onCreated?
               value={newRuleName}
               onChange={(e) => setNewRuleName(e.target.value)}
               placeholder="e.g. Team Lead — 4 Booking Minimum"
-              className="mt-1 h-9 w-64 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300"
+              className="mt-1 h-11 w-64 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300"
             />
           </div>
           <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer h-9">
@@ -174,7 +174,7 @@ export default function PayrollConditionRulesBuilder({ onCreated }: { onCreated?
                   min={0}
                   value={tier.min_metric_value}
                   onChange={(e) => updateRuleTierRow(idx, { min_metric_value: e.target.value })}
-                  className="mt-1 h-8 w-32 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300"
+                  className="mt-1 h-11 w-32 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300"
                 />
               </div>
               <div>
@@ -185,11 +185,11 @@ export default function PayrollConditionRulesBuilder({ onCreated }: { onCreated?
                   max={100}
                   value={tier.salary_percent}
                   onChange={(e) => updateRuleTierRow(idx, { salary_percent: e.target.value })}
-                  className="mt-1 h-8 w-24 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300"
+                  className="mt-1 h-11 w-24 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300"
                 />
               </div>
               {newRuleTiers.length > 1 && (
-                <button onClick={() => removeRuleTierRow(idx)} className="h-8 text-xs font-bold text-red-500 hover:underline">
+                <button onClick={() => removeRuleTierRow(idx)} className="h-11 text-xs font-bold text-red-500 hover:underline">
                   Remove
                 </button>
               )}
@@ -204,7 +204,7 @@ export default function PayrollConditionRulesBuilder({ onCreated }: { onCreated?
           <button
             onClick={handleCreateConditionRule}
             disabled={savingRule}
-            className="h-9 px-4 rounded-xl bg-rose-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-rose-700 transition"
+            className="h-11 px-4 rounded-xl bg-rose-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-rose-700 transition"
           >
             {savingRule ? "Creating..." : "Create Rule"}
           </button>

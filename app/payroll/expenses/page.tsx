@@ -267,13 +267,13 @@ export default function PayrollExpensesPage() {
           <div className="flex gap-2 flex-wrap">
             <button
               onClick={handleExportConsolidated}
-              className="shrink-0 flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition"
+              className="shrink-0 flex items-center gap-1.5 h-11 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition"
             >
               <Download size={14} /> Export Report
             </button>
             <button
               onClick={() => setLogOpen(true)}
-              className="shrink-0 flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition"
+              className="shrink-0 flex items-center gap-1.5 h-11 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition"
             >
               <ReceiptIcon size={14} /> Log Office Expense
             </button>
@@ -290,19 +290,19 @@ export default function PayrollExpensesPage() {
               value={logAmount}
               onChange={(e) => setLogAmount(e.target.value)}
               placeholder="Amount"
-              className="h-10 w-32 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
+              className="h-11 w-32 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
             />
             <input
               type="date"
               value={logDate}
               onChange={(e) => setLogDate(e.target.value)}
-              className="h-10 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
+              className="h-11 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
             />
             <input
               value={logDescription}
               onChange={(e) => setLogDescription(e.target.value)}
               placeholder="Description (e.g. Office wifi bill - September)"
-              className="h-10 flex-1 min-w-[200px] rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
+              className="h-11 flex-1 min-w-[200px] rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
             />
             <input type="file" onChange={(e) => setLogFile(e.target.files?.[0] || null)} className="text-xs" />
           </div>
@@ -310,14 +310,14 @@ export default function PayrollExpensesPage() {
             <button
               disabled={logging}
               onClick={handleLogOfficeExpense}
-              className="h-10 px-4 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-60 transition"
+              className="h-11 px-4 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-60 transition"
             >
               {logging ? "Logging..." : "Log Expense"}
             </button>
             <button
               disabled={logging}
               onClick={() => setLogOpen(false)}
-              className="h-10 px-4 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-60 transition"
+              className="h-11 px-4 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-60 transition"
             >
               Cancel
             </button>
@@ -330,7 +330,7 @@ export default function PayrollExpensesPage() {
           <button
             key={s || "ALL"}
             onClick={() => setStatusFilter(s)}
-            className={`h-9 px-3 rounded-xl text-xs font-bold transition ${
+            className={`h-11 px-3 rounded-xl text-xs font-bold transition ${
               statusFilter === s ? "bg-amber-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
           >
@@ -343,7 +343,7 @@ export default function PayrollExpensesPage() {
         <select
           value={sourceFilter}
           onChange={(e) => setSourceFilter(e.target.value)}
-          className="h-9 rounded-xl bg-white border border-slate-200 px-3 text-xs font-semibold text-slate-600 outline-none"
+          className="h-11 rounded-xl bg-white border border-slate-200 px-3 text-xs font-semibold text-slate-600 outline-none"
         >
           <option value="">All Sources</option>
           <option value="EMPLOYEE_SUBMITTED">Employee-Submitted</option>
@@ -353,7 +353,7 @@ export default function PayrollExpensesPage() {
         <select
           value={employeeFilter}
           onChange={(e) => setEmployeeFilter(e.target.value)}
-          className="h-9 rounded-xl bg-white border border-slate-200 px-3 text-xs font-semibold text-slate-600 outline-none"
+          className="h-11 rounded-xl bg-white border border-slate-200 px-3 text-xs font-semibold text-slate-600 outline-none"
         >
           <option value="">All Employees</option>
           {employees.map((emp) => (
@@ -367,14 +367,14 @@ export default function PayrollExpensesPage() {
           type="date"
           value={dateFrom}
           onChange={(e) => setDateFrom(e.target.value)}
-          className="h-9 rounded-xl bg-white border border-slate-200 px-3 text-xs outline-none"
+          className="h-11 rounded-xl bg-white border border-slate-200 px-3 text-xs outline-none"
         />
         <span className="text-xs text-slate-400">to</span>
         <input
           type="date"
           value={dateTo}
           onChange={(e) => setDateTo(e.target.value)}
-          className="h-9 rounded-xl bg-white border border-slate-200 px-3 text-xs outline-none"
+          className="h-11 rounded-xl bg-white border border-slate-200 px-3 text-xs outline-none"
         />
       </div>
 
@@ -430,20 +430,20 @@ export default function PayrollExpensesPage() {
                 <div className="flex flex-wrap gap-2 shrink-0">
                   <button
                     onClick={() => setDetailId(exp.id)}
-                    className="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 hover:bg-amber-100"
+                    className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 hover:bg-amber-100"
                   >
                     Timeline
                   </button>
                   <button
                     onClick={() => handleDownloadBill(exp)}
-                    className="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
                   >
                     Bill
                   </button>
                   {exp.receipt_storage_path && (
                     <button
                       onClick={() => handleViewReceipt(exp.receipt_storage_path!)}
-                      className="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
                     >
                       Receipt
                     </button>
@@ -452,13 +452,13 @@ export default function PayrollExpensesPage() {
                     <>
                       <button
                         onClick={() => handleApprove(exp.id)}
-                        className="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                       >
                         Approve
                       </button>
                       <button
                         onClick={() => setRejectingId(rejectingId === exp.id ? null : exp.id)}
-                        className="text-xs font-bold px-3 py-1.5 rounded-full bg-red-50 text-red-700 hover:bg-red-100"
+                        className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-red-50 text-red-700 hover:bg-red-100"
                       >
                         Reject
                       </button>
@@ -467,7 +467,7 @@ export default function PayrollExpensesPage() {
                   {exp.status === "APPROVED" && exp.expense_source === "EMPLOYEE_SUBMITTED" && (
                     <button
                       onClick={() => setPayingId(payingId === exp.id ? null : exp.id)}
-                      className="text-xs font-bold px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 hover:bg-blue-100"
+                      className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 hover:bg-blue-100"
                     >
                       Mark Paid
                     </button>
@@ -481,11 +481,11 @@ export default function PayrollExpensesPage() {
                     value={rejectReason}
                     onChange={(e) => setRejectReason(e.target.value)}
                     placeholder="Rejection reason..."
-                    className="h-9 flex-1 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
+                    className="h-11 flex-1 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
                   />
                   <button
                     onClick={() => handleReject(exp.id)}
-                    className="h-9 px-3 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-700"
+                    className="h-11 px-3 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-700"
                   >
                     Confirm Reject
                   </button>
@@ -498,12 +498,12 @@ export default function PayrollExpensesPage() {
                     type="date"
                     value={paidDate}
                     onChange={(e) => setPaidDate(e.target.value)}
-                    className="h-9 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
+                    className="h-11 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
                   />
                   <select
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="h-9 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs font-semibold text-slate-600 outline-none"
+                    className="h-11 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs font-semibold text-slate-600 outline-none"
                   >
                     {PAYMENT_METHODS.map((m) => (
                       <option key={m} value={m}>
@@ -515,11 +515,11 @@ export default function PayrollExpensesPage() {
                     value={paymentReference}
                     onChange={(e) => setPaymentReference(e.target.value)}
                     placeholder={paymentMethod === "CASH" ? "Reference (optional)" : "Reference (required)"}
-                    className="h-9 flex-1 min-w-[160px] rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
+                    className="h-11 flex-1 min-w-[160px] rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
                   />
                   <button
                     onClick={() => handleMarkPaid(exp.id)}
-                    className="h-9 px-3 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700"
+                    className="h-11 px-3 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700"
                   >
                     Confirm Paid
                   </button>

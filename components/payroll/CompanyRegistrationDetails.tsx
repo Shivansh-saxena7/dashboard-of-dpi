@@ -81,7 +81,7 @@ export default function CompanyRegistrationDetails({ onSaved }: { onSaved?: () =
             type="text"
             value={companySettings.company_cin || ""}
             onChange={(e) => setCompanySettings((prev) => ({ ...prev, company_cin: e.target.value }))}
-            className="mt-1 h-9 w-48 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+            className="mt-1 h-11 w-48 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
           />
         </div>
         <div>
@@ -90,13 +90,13 @@ export default function CompanyRegistrationDetails({ onSaved }: { onSaved?: () =
             type="text"
             value={companySettings.company_gstin || ""}
             onChange={(e) => setCompanySettings((prev) => ({ ...prev, company_gstin: e.target.value }))}
-            className="mt-1 h-9 w-48 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+            className="mt-1 h-11 w-48 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
           />
         </div>
         <button
           onClick={handleSaveCompanySettings}
           disabled={savingCompanySettings}
-          className="h-9 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-900 transition"
+          className="h-11 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-900 transition"
         >
           {savingCompanySettings ? "Saving..." : "Save"}
         </button>

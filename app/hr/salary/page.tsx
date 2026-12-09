@@ -387,13 +387,13 @@ export default function HrSalaryPage() {
           <div className="flex gap-1.5">
             <button
               onClick={() => setShowOnlyMissingDob(true)}
-              className={`h-8 px-3 rounded-lg text-xs font-bold transition ${showOnlyMissingDob ? "bg-pink-100 text-pink-700" : "bg-slate-50 text-slate-500"}`}
+              className={`h-11 px-3 rounded-lg text-xs font-bold transition ${showOnlyMissingDob ? "bg-pink-100 text-pink-700" : "bg-slate-50 text-slate-500"}`}
             >
               Missing DOB ({employees.filter((e) => !dobMap[e.id]).length})
             </button>
             <button
               onClick={() => setShowOnlyMissingDob(false)}
-              className={`h-8 px-3 rounded-lg text-xs font-bold transition ${!showOnlyMissingDob ? "bg-slate-800 text-white" : "bg-slate-50 text-slate-500"}`}
+              className={`h-11 px-3 rounded-lg text-xs font-bold transition ${!showOnlyMissingDob ? "bg-slate-800 text-white" : "bg-slate-50 text-slate-500"}`}
             >
               All Employees
             </button>
@@ -415,7 +415,7 @@ export default function HrSalaryPage() {
                 <button
                   onClick={handleBulkSetDob}
                   disabled={bulkDobSaving}
-                  className="h-10 px-4 rounded-xl bg-pink-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-pink-700 transition"
+                  className="h-11 px-4 rounded-xl bg-pink-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-pink-700 transition"
                 >
                   {bulkDobSaving ? "Saving..." : "Save All"}
                 </button>
@@ -472,7 +472,7 @@ export default function HrSalaryPage() {
                     setActiveTab("employee");
                   }}
                   disabled={!l.current_owner_id}
-                  className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-1 sm:gap-3 sm:items-center w-full text-left rounded-lg px-2 py-2.5 hover:bg-amber-50 transition disabled:hover:bg-transparent disabled:cursor-default"
+                  className="min-h-11 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-1 sm:gap-3 sm:items-center w-full text-left rounded-lg px-2 py-2.5 hover:bg-amber-50 transition disabled:hover:bg-transparent disabled:cursor-default"
                 >
                   <span className="text-sm font-semibold text-slate-700 truncate">
                     {l.name} <span className="text-slate-400 font-normal">({l.mobile})</span>
@@ -497,7 +497,7 @@ export default function HrSalaryPage() {
         <select
           value={employeeId}
           onChange={(e) => setEmployeeId(e.target.value)}
-          className="mt-1 h-10 w-full rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+          className="mt-1 h-11 w-full rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
         >
           <option value="">{loading ? "Loading..." : "Select employee"}</option>
           {employees.map((e) => (
@@ -535,7 +535,7 @@ export default function HrSalaryPage() {
                 <select
                   value={selectedLeadId}
                   onChange={(e) => setSelectedLeadId(e.target.value)}
-                  className="mt-1 h-9 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+                  className="mt-1 h-11 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
                 >
                   <option value="">{employeeLeads.length === 0 ? "No booked leads" : "Select lead"}</option>
                   {employeeLeads.map((l) => (
@@ -553,7 +553,7 @@ export default function HrSalaryPage() {
                   value={bookingSaleValue}
                   onChange={(e) => setBookingSaleValue(e.target.value)}
                   placeholder="e.g. 2500000"
-                  className="mt-1 h-9 w-40 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+                  className="mt-1 h-11 w-40 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
                 />
               </div>
               <div>
@@ -563,7 +563,7 @@ export default function HrSalaryPage() {
               <button
                 onClick={handleLogBooking}
                 disabled={savingBooking}
-                className="h-9 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
+                className="h-11 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
               >
                 {savingBooking ? "Saving..." : "Log Booking"}
               </button>

@@ -136,7 +136,7 @@ export default function AttendanceRuleAssignmentForm({ employeeId, onAssigned }:
             <select
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
-              className="mt-1 h-9 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-cyan-100 focus:border-cyan-300"
+              className="mt-1 h-11 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-cyan-100 focus:border-cyan-300"
             >
               <option value="">— Unassign —</option>
               {attendanceRules
@@ -151,7 +151,7 @@ export default function AttendanceRuleAssignmentForm({ employeeId, onAssigned }:
           <button
             onClick={() => handleAssignAttendanceRule(selected)}
             disabled={assigningAttRule}
-            className="h-9 px-4 rounded-xl bg-cyan-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-cyan-700 transition"
+            className="h-11 px-4 rounded-xl bg-cyan-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-cyan-700 transition"
           >
             {assigningAttRule ? "Saving..." : "Assign"}
           </button>

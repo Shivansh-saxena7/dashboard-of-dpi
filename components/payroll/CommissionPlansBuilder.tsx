@@ -133,7 +133,7 @@ export default function CommissionPlansBuilder({ onCreated }: { onCreated?: () =
             value={newPlanName}
             onChange={(e) => setNewPlanName(e.target.value)}
             placeholder="e.g. Sales Executive — Standard"
-            className="mt-1 h-9 w-64 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
+            className="mt-1 h-11 w-64 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
           />
         </div>
 
@@ -147,7 +147,7 @@ export default function CommissionPlansBuilder({ onCreated }: { onCreated?: () =
                   min={0}
                   value={tier.min_bookings}
                   onChange={(e) => updatePlanTierRow(idx, { min_bookings: e.target.value })}
-                  className="mt-1 h-8 w-20 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
+                  className="mt-1 h-11 w-20 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
                 />
               </div>
               <div>
@@ -155,7 +155,7 @@ export default function CommissionPlansBuilder({ onCreated }: { onCreated?: () =
                 <select
                   value={tier.rate_type}
                   onChange={(e) => updatePlanTierRow(idx, { rate_type: e.target.value })}
-                  className="mt-1 h-8 w-40 sm:w-44 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
+                  className="mt-1 h-11 w-40 sm:w-44 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
                 >
                   <option value="PERCENT_OF_SALE_VALUE">% of Sale Value</option>
                   <option value="FLAT_PER_BOOKING">Flat Rs. per Booking</option>
@@ -169,11 +169,11 @@ export default function CommissionPlansBuilder({ onCreated }: { onCreated?: () =
                   step="0.01"
                   value={tier.rate_value}
                   onChange={(e) => updatePlanTierRow(idx, { rate_value: e.target.value })}
-                  className="mt-1 h-8 w-24 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
+                  className="mt-1 h-11 w-24 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
                 />
               </div>
               {newPlanTiers.length > 1 && (
-                <button onClick={() => removePlanTierRow(idx)} className="h-8 text-xs font-bold text-red-500 hover:underline">
+                <button onClick={() => removePlanTierRow(idx)} className="h-11 text-xs font-bold text-red-500 hover:underline">
                   Remove
                 </button>
               )}
@@ -188,7 +188,7 @@ export default function CommissionPlansBuilder({ onCreated }: { onCreated?: () =
           <button
             onClick={handleCreateCommissionPlan}
             disabled={savingPlan}
-            className="h-9 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-700 transition"
+            className="h-11 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-700 transition"
           >
             {savingPlan ? "Creating..." : "Create Plan"}
           </button>

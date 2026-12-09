@@ -238,7 +238,7 @@ export default function NonWorkingDaysPage() {
               <button
                 key={k}
                 onClick={() => { setKind(k); setPreview(null); }}
-                className={`h-9 px-4 rounded-xl text-xs font-bold ${kind === k ? "bg-cyan-500 text-white" : "bg-slate-100 text-slate-600"}`}
+                className={`h-11 px-4 rounded-xl text-xs font-bold ${kind === k ? "bg-cyan-500 text-white" : "bg-slate-100 text-slate-600"}`}
               >
                 {k === "HOLIDAY" ? "🎉 Holiday (full days)" : "⏸ Timer pause (exact time)"}
               </button>
@@ -297,16 +297,16 @@ export default function NonWorkingDaysPage() {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <button onClick={runPreview} disabled={busy} className="h-10 px-4 rounded-xl bg-slate-800 text-white text-sm font-bold disabled:opacity-60">
+          <button onClick={runPreview} disabled={busy} className="h-11 px-4 rounded-xl bg-slate-800 text-white text-sm font-bold disabled:opacity-60">
             {busy && !preview ? <Loader2 size={14} className="animate-spin" /> : "Preview impact"}
           </button>
           {preview && (
-            <button onClick={confirmSave} disabled={busy || !switchOn} className="h-10 px-4 rounded-xl bg-cyan-500 text-white text-sm font-bold disabled:opacity-60">
+            <button onClick={confirmSave} disabled={busy || !switchOn} className="h-11 px-4 rounded-xl bg-cyan-500 text-white text-sm font-bold disabled:opacity-60">
               {busy ? <Loader2 size={14} className="animate-spin" /> : "Confirm & save"}
             </button>
           )}
           {(editing || preview) && (
-            <button onClick={resetForm} className="h-10 px-4 rounded-xl bg-slate-100 text-slate-600 text-sm font-bold">
+            <button onClick={resetForm} className="h-11 px-4 rounded-xl bg-slate-100 text-slate-600 text-sm font-bold">
               Reset
             </button>
           )}
@@ -330,10 +330,10 @@ export default function NonWorkingDaysPage() {
               </>
             )}
             <div className="flex gap-2 pt-2">
-              <button onClick={confirmCancel} disabled={busy} className="h-9 px-4 rounded-xl bg-red-600 text-white text-xs font-bold disabled:opacity-60">
+              <button onClick={confirmCancel} disabled={busy} className="h-11 px-4 rounded-xl bg-red-600 text-white text-xs font-bold disabled:opacity-60">
                 {busy ? <Loader2 size={14} className="animate-spin" /> : "Confirm cancel"}
               </button>
-              <button onClick={() => setCancelPreview(null)} className="h-9 px-4 rounded-xl bg-white text-slate-600 text-xs font-bold border border-slate-200">
+              <button onClick={() => setCancelPreview(null)} className="h-11 px-4 rounded-xl bg-white text-slate-600 text-xs font-bold border border-slate-200">
                 Keep range
               </button>
             </div>
@@ -362,8 +362,8 @@ export default function NonWorkingDaysPage() {
                     <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${state.className}`}>{state.label}</span>
                     {open && (
                       <>
-                        <button onClick={() => startEdit(p)} className="h-8 px-3 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold">Extend</button>
-                        <button onClick={() => previewCancel(p)} disabled={busy} className="h-8 px-3 rounded-lg bg-red-50 text-red-600 text-xs font-bold disabled:opacity-60">Cancel</button>
+                        <button onClick={() => startEdit(p)} className="h-11 px-3 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold">Extend</button>
+                        <button onClick={() => previewCancel(p)} disabled={busy} className="h-11 px-3 rounded-lg bg-red-50 text-red-600 text-xs font-bold disabled:opacity-60">Cancel</button>
                       </>
                     )}
                   </div>

@@ -113,13 +113,13 @@ export default function BasicPayOverview({ employeeId, onSavedForEmployee }: { e
         <div className="flex gap-1.5">
           <button
             onClick={() => setShowOnlyMissing(true)}
-            className={`h-8 px-3 rounded-lg text-xs font-bold transition ${showOnlyMissing ? "bg-amber-100 text-amber-700" : "bg-slate-50 text-slate-500"}`}
+            className={`h-11 px-3 rounded-lg text-xs font-bold transition ${showOnlyMissing ? "bg-amber-100 text-amber-700" : "bg-slate-50 text-slate-500"}`}
           >
             Missing Basic Pay ({employees.filter((e) => !(e.id in compensationMap)).length})
           </button>
           <button
             onClick={() => setShowOnlyMissing(false)}
-            className={`h-8 px-3 rounded-lg text-xs font-bold transition ${!showOnlyMissing ? "bg-slate-800 text-white" : "bg-slate-50 text-slate-500"}`}
+            className={`h-11 px-3 rounded-lg text-xs font-bold transition ${!showOnlyMissing ? "bg-slate-800 text-white" : "bg-slate-50 text-slate-500"}`}
           >
             All Employees
           </button>
@@ -138,7 +138,7 @@ export default function BasicPayOverview({ employeeId, onSavedForEmployee }: { e
             <button
               onClick={handleBulkSetBasicPay}
               disabled={bulkPaySaving}
-              className="h-10 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
+              className="h-11 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
             >
               {bulkPaySaving ? "Saving..." : "Save All"}
             </button>
@@ -161,7 +161,7 @@ export default function BasicPayOverview({ employeeId, onSavedForEmployee }: { e
                   value={bulkPayAmounts[e.id] || ""}
                   onChange={(ev) => setBulkPayAmounts((prev) => ({ ...prev, [e.id]: ev.target.value }))}
                   placeholder="New amount"
-                  className="w-full sm:w-28 h-8 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+                  className="w-full sm:w-28 h-11 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
                 />
               </div>
             ))}

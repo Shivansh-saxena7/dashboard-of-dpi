@@ -982,14 +982,14 @@ export default function PayrollSalaryPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/payroll/attendance-upload"
-            className="h-9 px-3.5 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900 transition flex items-center gap-1.5"
+            className="h-11 px-3.5 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900 transition flex items-center gap-1.5"
           >
             <Upload size={13} /> Bulk Upload Attendance
           </Link>
           <button
             onClick={handleComputeAll}
             disabled={computingAll}
-            className="h-9 px-3.5 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
+            className="h-11 px-3.5 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
           >
             {computingAll
               ? `Computing${computeAllProgress ? ` ${computeAllProgress.done}/${computeAllProgress.total}` : "..."}`
@@ -998,7 +998,7 @@ export default function PayrollSalaryPage() {
           <button
             onClick={handleToggleReadyForReview}
             disabled={markingReady}
-            className={`h-9 px-3.5 rounded-xl text-xs font-bold disabled:opacity-40 transition ${
+            className={`h-11 px-3.5 rounded-xl text-xs font-bold disabled:opacity-40 transition ${
               readyForReview ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
@@ -1052,7 +1052,7 @@ export default function PayrollSalaryPage() {
           <button
             onClick={handleBulkGenerate}
             disabled={bulkGenerating}
-            className="h-10 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
+            className="h-11 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
           >
             {bulkGenerating ? "Generating..." : "Generate Bulk PDF"}
           </button>
@@ -1086,7 +1086,7 @@ export default function PayrollSalaryPage() {
         <select
           value={employeeId}
           onChange={(e) => setEmployeeId(e.target.value)}
-          className="mt-1 h-10 w-full rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+          className="mt-1 h-11 w-full rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
         >
           <option value="">{loading ? "Loading..." : "Select employee"}</option>
           {employees.map((e) => (
@@ -1158,7 +1158,7 @@ export default function PayrollSalaryPage() {
                 <select
                   value={selectedLeadId}
                   onChange={(e) => setSelectedLeadId(e.target.value)}
-                  className="mt-1 h-9 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+                  className="mt-1 h-11 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
                 >
                   <option value="">{employeeLeads.length === 0 ? "No booked leads" : "Select lead"}</option>
                   {employeeLeads.map((l) => (
@@ -1176,7 +1176,7 @@ export default function PayrollSalaryPage() {
                   value={bookingSaleValue}
                   onChange={(e) => setBookingSaleValue(e.target.value)}
                   placeholder="e.g. 2500000"
-                  className="mt-1 h-9 w-40 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
+                  className="mt-1 h-11 w-40 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-300"
                 />
               </div>
               <div>
@@ -1186,7 +1186,7 @@ export default function PayrollSalaryPage() {
               <button
                 onClick={handleLogBooking}
                 disabled={savingBooking}
-                className="h-9 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
+                className="h-11 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
               >
                 {savingBooking ? "Saving..." : "Log Booking"}
               </button>
@@ -1223,7 +1223,7 @@ export default function PayrollSalaryPage() {
               <button
                 onClick={handleComputeAdjustments}
                 disabled={computingAdjustments}
-                className="h-9 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
+                className="h-11 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
               >
                 {computingAdjustments ? "Computing..." : `Compute for ${monthLabel(slipMonth)}`}
               </button>
@@ -1306,7 +1306,7 @@ export default function PayrollSalaryPage() {
                   value={paidDaysOverride}
                   onChange={(e) => setPaidDaysOverride(e.target.value)}
                   placeholder={String(daysInMonthOf(slipMonth))}
-                  className="h-10 w-24 rounded-xl bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
+                  className="h-11 w-24 rounded-xl bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
                 />
               </div>
               <div>
@@ -1317,7 +1317,7 @@ export default function PayrollSalaryPage() {
                   value={lopDaysOverride}
                   onChange={(e) => setLopDaysOverride(e.target.value)}
                   placeholder="0"
-                  className="h-10 w-24 rounded-xl bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
+                  className="h-11 w-24 rounded-xl bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
                 />
               </div>
               <div>
@@ -1328,7 +1328,7 @@ export default function PayrollSalaryPage() {
                   value={totalWorkingDaysOverride}
                   onChange={(e) => setTotalWorkingDaysOverride(e.target.value)}
                   placeholder={String(daysInMonthOf(slipMonth))}
-                  className="h-10 w-24 rounded-xl bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
+                  className="h-11 w-24 rounded-xl bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
                 />
               </div>
               <div>
@@ -1338,7 +1338,7 @@ export default function PayrollSalaryPage() {
               <button
                 onClick={handleGenerateSlip}
                 disabled={generating || currentBasicPay === null || !payrollForm.employee_code?.trim()}
-                className="h-10 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
+                className="h-11 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
               >
                 {generating ? "Generating..." : "Generate Slip"}
               </button>
@@ -1370,12 +1370,12 @@ export default function PayrollSalaryPage() {
                 value={signedCopyLabel}
                 onChange={(e) => setSignedCopyLabel(e.target.value)}
                 placeholder={`Salary Slip - ${monthLabel(slipMonth)} (Signed)`}
-                className="h-10 w-56 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
+                className="h-11 w-56 rounded-xl bg-slate-50 border border-slate-200 px-3 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
               />
               <button
                 onClick={handleUploadSignedCopy}
                 disabled={uploadingSignedCopy}
-                className="h-10 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-900 transition flex items-center gap-1.5"
+                className="h-11 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-900 transition flex items-center gap-1.5"
               >
                 <Upload size={13} />
                 {uploadingSignedCopy ? "Uploading..." : "Upload"}
