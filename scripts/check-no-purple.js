@@ -1,8 +1,6 @@
 // No purple / violet / indigo / fuchsia in app code (2026-12-09, admin UI fix 1). Catches Tailwind colour classes
 // (bg-/text-/border-/from-/... -purple-500 etc.), purple-family hex values and oklch() colours in the purple hue band.
-// Files that still have some (hash-locked or employee-side, not yet approved for change) are listed in
-// scripts/no-purple-baseline.json with their current count: the build fails if a count grows or a new file appears.
-// Lower a count (or remove the file) when it is cleaned up.
+// No exceptions: since 2026-12-09 (admin UI fix 2) the app has none, so any use fails the build.
 const fs = require("fs");
 const path = require("path");
 
@@ -24,9 +22,7 @@ function walk(dir, out) {
   return out;
 }
 
-const baseline = JSON.parse(fs.readFileSync(path.join(__dirname, "no-purple-baseline.json"), "utf8"));
 const problems = [];
-const counts = {};
 for (const root of ROOTS) {
   if (!fs.existsSync(root)) continue;
   for (const f of walk(root, [])) {
@@ -34,9 +30,7 @@ for (const root of ROOTS) {
     let n = 0;
     for (const re of PATTERNS) n += (s.match(re) || []).length;
     if (n === 0) continue;
-    counts[f] = n;
-    const allowed = baseline[f]?.count ?? 0;
-    if (n > allowed) problems.push(`${f}: ${n} purple/violet/indigo/fuchsia colour(s) (allowed ${allowed})`);
+    problems.push(`${f}: ${n} purple/violet/indigo/fuchsia colour(s)`);
   }
 }
 if (problems.length) {
@@ -44,5 +38,4 @@ if (problems.length) {
   for (const p of problems) console.error("  " + p);
   process.exit(1);
 }
-const left = Object.values(counts).reduce((a, b) => a + b, 0);
-console.log(`check-no-purple: OK (${left} baselined use(s) left in ${Object.keys(counts).length} file(s))`);
+console.log("check-no-purple: OK (none)");

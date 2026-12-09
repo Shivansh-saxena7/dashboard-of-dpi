@@ -125,7 +125,7 @@ export default function AddPersonalLeadModal({ onClose, onCreated, initialMobile
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
             autoFocus={!initialMobile}
-            className="w-full h-11 rounded-xl bg-slate-50 border border-slate-200 px-3.5 text-sm outline-none focus:ring-2 focus:ring-violet-200"
+            className="w-full h-11 rounded-xl bg-slate-50 border border-slate-200 px-3.5 text-sm outline-none focus:ring-2 focus:ring-blue-200"
           />
 
           <input
@@ -134,7 +134,7 @@ export default function AddPersonalLeadModal({ onClose, onCreated, initialMobile
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoFocus={Boolean(initialMobile)}
-            className="w-full h-11 rounded-xl bg-slate-50 border border-slate-200 px-3.5 text-sm outline-none focus:ring-2 focus:ring-violet-200"
+            className="w-full h-11 rounded-xl bg-slate-50 border border-slate-200 px-3.5 text-sm outline-none focus:ring-2 focus:ring-blue-200"
           />
 
           <input
@@ -142,13 +142,13 @@ export default function AddPersonalLeadModal({ onClose, onCreated, initialMobile
             placeholder="Project (optional)"
             value={project}
             onChange={(e) => setProject(e.target.value)}
-            className="w-full h-11 rounded-xl bg-slate-50 border border-slate-200 px-3.5 text-sm outline-none focus:ring-2 focus:ring-violet-200"
+            className="w-full h-11 rounded-xl bg-slate-50 border border-slate-200 px-3.5 text-sm outline-none focus:ring-2 focus:ring-blue-200"
           />
 
           <button
             onClick={handleSubmit}
             disabled={submitting}
-            className="w-full h-11 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-600 to-purple-500 disabled:opacity-60"
+            className="w-full h-11 rounded-xl font-semibold text-white bg-gradient-to-r from-slate-800 to-slate-900 disabled:opacity-60"
           >
             {submitting ? "Adding..." : "Add Lead"}
           </button>

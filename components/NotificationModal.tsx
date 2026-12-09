@@ -224,9 +224,9 @@ export default function NotificationModal({
                 rounded-2xl
 
                 bg-gradient-to-br
-                from-blue-500
-                via-indigo-500
-                to-violet-600
+                from-slate-700
+                via-slate-800
+                to-slate-900
 
                 text-white
 
@@ -359,8 +359,8 @@ export default function NotificationModal({
                   rounded-full
 
                   bg-gradient-to-br
-                  from-blue-100
-                  to-indigo-100
+                  from-[#FBF9F4]
+                  to-[#F3ECDA]
 
                   flex
                   items-center
@@ -450,8 +450,8 @@ export default function NotificationModal({
                         rounded-l-3xl
 
                         bg-gradient-to-b
-                        from-blue-500
-                        to-violet-600
+                        from-[#D4AF37]
+                        to-[#9c7a1f]
                         "
                       />
 
@@ -636,8 +636,8 @@ export default function NotificationModal({
               rounded-2xl
 
               bg-gradient-to-r
-              from-blue-600
-              to-indigo-600
+              from-slate-800
+              to-slate-900
 
               text-white
               font-semibold

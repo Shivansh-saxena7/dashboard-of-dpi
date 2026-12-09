@@ -87,7 +87,7 @@ export default function SLABreachHistoryCard({ entry, index = 0 }: SLABreachHist
 
             <div className="shrink-0 flex flex-col items-end gap-1">
               {entry.source && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                   {entry.source}
                 </span>
               )}

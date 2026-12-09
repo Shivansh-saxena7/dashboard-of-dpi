@@ -34,13 +34,13 @@ if (hour >= 21 || hour < 5) {
     {
       title: "IG Likes",
       value: stats.ig,
-      color: "from-pink-500 to-purple-500",
+      color: "from-amber-500 to-amber-700",
       icon: "📸",
     },
     {
       title: "FB Likes",
       value: stats.fb,
-      color: "from-blue-500 to-indigo-500",
+      color: "from-slate-600 to-slate-800",
       icon: "📘",
     },
     {
@@ -52,7 +52,7 @@ if (hour >= 21 || hour < 5) {
     {
   title: greeting,
   value: employeeName,
-  color: "from-violet-500 to-fuchsia-500",
+  color: "from-[#D4AF37] to-[#9c7a1f]",
   icon: "✨",
 },
     {

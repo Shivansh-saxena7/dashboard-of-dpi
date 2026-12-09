@@ -209,7 +209,7 @@ function LeadCard({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith, o
         ? { label: `🔒 Locked until ${untilLabel}`, className: "bg-emerald-50 text-emerald-700" }
         : lead.pause_reason === "VISIT_PENDING_VERIFICATION"
         ? { label: "⏳ Pending verification", className: "bg-amber-50 text-amber-700" }
-        : { label: `😴 Snoozed until ${untilLabel}`, className: "bg-indigo-50 text-indigo-700" };
+        : { label: `😴 Snoozed until ${untilLabel}`, className: "bg-slate-100 text-slate-700" };
   } else if (slaStatus === "FOLLOWUP_INACTIVITY_WARNING" && recycleCutoff) {
     slaBadge = {
       label: `${formatDaysHoursLeft(recycleCutoff.cutoffAt.getTime() - now.getTime())} — ${RECYCLE_REASON_LABEL[recycleCutoff.reason]}`,
@@ -257,7 +257,7 @@ function LeadCard({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith, o
       onClick={() => onOpen(lead.id)}
       className={`rounded-[22px] shadow-[0_4px_20px_rgba(15,23,42,0.06)] hover:shadow-[0_10px_30px_rgba(15,23,42,0.1)] transition-shadow p-4 sm:p-5 cursor-pointer ${
         lead.is_personal_lead
-          ? "bg-violet-50/40 border-2 border-violet-200"
+          ? "bg-blue-50/40 border-2 border-blue-200"
           : "bg-white border border-slate-100"
       }`}
     >
@@ -327,7 +327,7 @@ function LeadCard({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith, o
           itself when it doesn't apply; empty:hidden drops the row then. */}
       <div className="flex items-center flex-wrap gap-1.5 mt-2.5 min-w-0 empty:hidden">
         {lead.is_personal_lead && (
-          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-violet-100 text-violet-800 border border-violet-200">
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
             🔒 Personal
           </span>
         )}

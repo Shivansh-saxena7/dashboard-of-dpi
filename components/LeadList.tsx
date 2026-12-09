@@ -1101,7 +1101,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
               onClick={() => setPersonalOnlyFilter((v) => !v)}
               className={`h-11 sm:h-10 rounded-xl px-3 text-xs font-semibold border transition ${
                 personalOnlyFilter
-                  ? "bg-violet-100 border-violet-300 text-violet-700"
+                  ? "bg-blue-100 border-blue-300 text-blue-700"
                   : "bg-white border-slate-200 text-slate-600"
               }`}
             >
@@ -1303,7 +1303,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
                     setQuickDialPromptMobile(null);
                     setAddPersonalLeadOpen(true);
                   }}
-                  className="flex-1 h-11 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-600 to-purple-500"
+                  className="flex-1 h-11 rounded-xl font-semibold text-white bg-gradient-to-r from-slate-800 to-slate-900"
                 >
                   Yes, Add
                 </button>

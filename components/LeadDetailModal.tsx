@@ -623,7 +623,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
                   <p className="text-xs text-slate-500 mb-2">Is this the first visit or a revisit?</p>
                   {visitNoteRequired && (
                     <div className="mb-2">
-                      <p className="text-[11px] text-violet-700 mb-1">
+                      <p className="text-[11px] text-blue-700 mb-1">
                         🔖 This personal lead was just created — a short note is required for the first visit (the Coordinator will see it).
                       </p>
                       <textarea
@@ -632,7 +632,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
                         rows={2}
                         maxLength={300}
                         placeholder="e.g. Client came to the site with me"
-                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-violet-200"
+                        className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-200"
                       />
                     </div>
                   )}
@@ -738,7 +738,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
                     ? "bg-emerald-50 border-emerald-100"
                     : lead.pauseReason === "VISIT_PENDING_VERIFICATION"
                     ? "bg-amber-50 border-amber-100"
-                    : "bg-indigo-50 border-indigo-100"
+                    : "bg-slate-50 border-slate-200"
                 }`}
               >
                 <p className="text-sm font-bold text-slate-800">
@@ -819,7 +819,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
                   <button
                     disabled={cancellingSnooze}
                     onClick={cancelSnooze}
-                    className="mt-3 text-xs font-semibold text-indigo-700 hover:text-indigo-900 disabled:opacity-60"
+                    className="mt-3 text-xs font-semibold text-blue-700 hover:text-blue-900 disabled:opacity-60"
                   >
                     {cancellingSnooze ? "Cancelling..." : "Cancel snooze"}
                   </button>

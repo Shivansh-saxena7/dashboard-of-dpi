@@ -26,7 +26,7 @@ interface ExpenseRow {
 const STATUS_STYLES: Record<string, string> = {
   PENDING: "bg-amber-50 text-amber-700",
   APPROVED: "bg-emerald-50 text-emerald-700",
-  PAID: "bg-indigo-50 text-indigo-700",
+  PAID: "bg-blue-50 text-blue-700",
   REJECTED: "bg-red-50 text-red-700"
 };
 
@@ -202,7 +202,7 @@ export default function ExpensesPage() {
                 <p className="text-xs text-red-600 mt-0.5">Reason: {exp.rejection_reason}</p>
               )}
               {exp.status === "PAID" && (
-                <p className="text-xs text-indigo-600 mt-0.5">
+                <p className="text-xs text-blue-600 mt-0.5">
                   Paid via {exp.payment_method}
                   {exp.payment_reference ? ` (${exp.payment_reference})` : ""}
                   {exp.paid_date && ` on ${new Date(exp.paid_date).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}`}

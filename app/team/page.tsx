@@ -609,7 +609,7 @@ export default function TeamPage() {
                       {lead.project && <p className="text-xs text-slate-500">{lead.project}</p>}
                     </div>
                     {lead.source && (
-                      <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">
+                      <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                         {lead.source}
                       </span>
                     )}

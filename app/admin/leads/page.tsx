@@ -1158,7 +1158,7 @@ export default function AdminLeadsPage() {
             onClick={() => setPersonalOnlyFilter((v) => !v)}
             className={`h-10 rounded-lg px-3 text-xs font-semibold border transition ${
               personalOnlyFilter
-                ? "bg-violet-100 border-violet-300 text-violet-700"
+                ? "bg-blue-100 border-blue-300 text-blue-700"
                 : "bg-slate-50 border-slate-200 text-slate-600"
             }`}
           >

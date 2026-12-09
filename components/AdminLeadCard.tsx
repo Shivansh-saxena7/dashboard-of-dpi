@@ -293,7 +293,7 @@ function AdminLeadCard({
       transition={{ duration: 0.4, delay: Math.min(index, 10) * 0.04 }}
       whileHover={{ y: -3 }}
       className={`relative overflow-hidden rounded-[20px] shadow-[0_4px_20px_rgba(15,23,42,0.06)] hover:shadow-[0_10px_28px_rgba(29,78,216,0.12)] transition-shadow p-5 ${
-        lead.isPersonalLead ? "bg-violet-50/40 border-2 border-violet-200" : "bg-white border border-slate-100"
+        lead.isPersonalLead ? "bg-blue-50/40 border-2 border-blue-200" : "bg-white border border-slate-100"
       }`}
     >
       <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-blue-600 via-cyan-400 to-blue-600" />
@@ -349,12 +349,12 @@ function AdminLeadCard({
                   as LeadCard.tsx (2026-09-23) — see that file's own
                   comment. */}
               {lead.isPersonalLead ? (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
                   🔒 Personal
                 </span>
               ) : (
                 lead.source && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                     {lead.source}
                   </span>
                 )
@@ -374,7 +374,7 @@ function AdminLeadCard({
 
       <div className="flex items-center flex-wrap gap-1.5 mt-3.5">
         {lead.leadType === "DATA" && (
-          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-violet-50 text-violet-700">
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">
             Data
           </span>
         )}
@@ -407,7 +407,7 @@ function AdminLeadCard({
                 ? "bg-emerald-50 text-emerald-700"
                 : lead.pauseReason === "VISIT_PENDING_VERIFICATION"
                 ? "bg-amber-50 text-amber-700"
-                : "bg-indigo-50 text-indigo-700"
+                : "bg-slate-100 text-slate-700"
             }`}
           >
             {lead.pauseReason === "VISIT_LOCK"

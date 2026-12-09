@@ -62,7 +62,7 @@ export default function TeamMemberCard({ member, attendanceStatus, leadCount, da
           </span>
           <span className="text-[11px] text-slate-400">{leadCount} leads</span>
           {dataCount > 0 && (
-            <span className="text-[11px] font-semibold text-violet-500">· {dataCount} data</span>
+            <span className="text-[11px] font-semibold text-slate-500">· {dataCount} data</span>
           )}
           <span className="text-[11px] text-slate-400">· {points} pts</span>
         </div>

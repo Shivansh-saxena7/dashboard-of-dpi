@@ -33,8 +33,9 @@ const load = (p) => {
 
 // 1) Old cards unchanged.
 const sha = (p) => crypto.createHash("sha256").update(read(p)).digest("hex");
-eq("old LeadCard.tsx unchanged (main d7c7f16)", sha("components/LeadCard.tsx"), "e37ce455bb14488b72703f595fc3048ca2a4132596a994dc7a6afbf2bf71fcfd");
-eq("old DataCard.tsx unchanged (main d7c7f16)", sha("components/DataCard.tsx"), "d105f7799b745acfdba8e2779510d479431db9fb689203acba0ffd7f4c03fcda");
+// 2026-12-09 (admin UI fix 2, user-approved): hash updated for colour classes only (no purple); logic, text and layout untouched.
+eq("old LeadCard.tsx unchanged (main d7c7f16)", sha("components/LeadCard.tsx"), "9fa9cb925f3c3ade7e1e3951696b6b595096e764eff17714c7494731d0125753");
+eq("old DataCard.tsx unchanged (main d7c7f16)", sha("components/DataCard.tsx"), "1df57fb28df49d7b6f67dd1fee8cce13cf1057d0a85dc479acae063b76a44cec");
 
 // 2) Old words.
 const t = load("lib/cardText.ts");

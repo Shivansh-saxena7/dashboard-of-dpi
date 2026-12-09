@@ -41,7 +41,8 @@ function load(p) {
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
 // 1) Old card and pages.
-eq("old AdminLeadCard.tsx unchanged (main f2948b6)", sha(read("components/AdminLeadCard.tsx")), "7ea7677ede486f7d9aae406a015c3fff7da67811429af537b1e9578d1d2eb0dd");
+// 2026-12-09 (admin UI fix 2, user-approved): hash updated for colour classes only (no purple); logic, text and layout untouched.
+eq("old AdminLeadCard.tsx unchanged (main f2948b6)", sha(read("components/AdminLeadCard.tsx")), "7b19306594ef5505efabb3d60f6807c40ebbb914eed2e68bbdb65140b7ffcf02");
 const ADMIN_ADDED = [
   'import AdminLeadCardV2 from "@/components/AdminLeadCardV2";\n',
   'import { useAdminCardMode } from "@/lib/adminCardMode";\n',
@@ -54,7 +55,8 @@ for (const a of ADMIN_ADDED) {
   admin = admin.replace(a, "");
 }
 admin = admin.replace("lead_history!inner (\n          id, assigned_at,", "lead_history!inner (\n          assigned_at,").replace("            <LeadCardComponent\n", "            <AdminLeadCard\n");
-eq("admin page = main once the additive lines are taken out (bulk select / Reassign / Junk / confirm / select-all untouched)", sha(admin), "1a02f02276ce600d63c761fa6b4a34c079df0ff50f051de7f8cabbba6f0ac0e2");
+// 2026-12-09 (admin UI fix 2, user-approved): hash updated for colour classes only (no purple); logic, text and layout untouched.
+eq("admin page = main once the additive lines are taken out (bulk select / Reassign / Junk / confirm / select-all untouched)", sha(admin), "10d9293c126a3f8cafffbe98f8366505632e9534e167675f80c622f05c815d8b");
 const COORD_ADDED = [
   'import AdminLeadCardV2 from "@/components/AdminLeadCardV2";\n',
   'import { useAdminCardMode } from "@/lib/adminCardMode";\n',

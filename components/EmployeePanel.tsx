@@ -173,8 +173,8 @@ w-14
 h-14
 rounded-full
 bg-gradient-to-r
-from-blue-500
-to-indigo-500
+from-slate-600
+to-slate-800
 text-white
 flex
 items-center
@@ -216,7 +216,7 @@ Completed
 
 </div>
 
-<div className="bg-purple-50 rounded-xl p-3">
+<div className="bg-amber-50 rounded-xl p-3">
 
 <p className="text-xs text-gray-500">
 Status
@@ -247,7 +247,7 @@ Performance
 <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden">
 
 <div
-className="bg-gradient-to-r from-blue-500 to-indigo-500 h-full rounded-full"
+className="bg-gradient-to-r from-[#D4AF37] to-[#9c7a1f] h-full rounded-full"
 
 style={{
 width:`${performance}%`

@@ -76,7 +76,7 @@ export type NotificationGroup =
 
 const GROUP_STYLE: Record<NotificationGroup | "SLA_URGENT", { iconBox: string; chip: string; groupLabel: string }> = {
   NEW_LEAD: { iconBox: "bg-blue-100 text-blue-800", chip: "bg-blue-50 text-blue-800 border-blue-200", groupLabel: "New lead" },
-  FOLLOW_UP: { iconBox: "bg-violet-100 text-violet-800", chip: "bg-violet-50 text-violet-800 border-violet-200", groupLabel: "Follow-up" },
+  FOLLOW_UP: { iconBox: "bg-sky-100 text-sky-800", chip: "bg-sky-50 text-sky-800 border-sky-200", groupLabel: "Follow-up" },
   SLA: { iconBox: "bg-amber-100 text-amber-900", chip: "bg-amber-50 text-amber-900 border-amber-200", groupLabel: "Timer" },
   SLA_URGENT: { iconBox: "bg-red-100 text-red-800", chip: "bg-red-50 text-red-800 border-red-200", groupLabel: "SLA" },
   JUNK: { iconBox: "bg-slate-200 text-slate-800", chip: "bg-slate-100 text-slate-800 border-slate-300", groupLabel: "Junk / recycle" },

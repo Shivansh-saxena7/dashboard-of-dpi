@@ -185,7 +185,7 @@ color:"from-cyan-500 to-blue-500"
 title:"Posts",
 value:totalPosts,
 icon:"📝",
-color:"from-indigo-500 to-blue-500"
+color:"from-slate-600 to-slate-800"
 },
 
 {
@@ -213,7 +213,7 @@ color:"from-pink-500 to-red-500"
 title:"Performance %",
 value:`${performance}%`,
 icon:"📊",
-color:"from-violet-500 to-blue-500"
+color:"from-amber-500 to-amber-700"
 }
 
 ];

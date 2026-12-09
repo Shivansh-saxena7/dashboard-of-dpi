@@ -283,7 +283,7 @@ const posts = getUniquePosts(allData);
                             className={`px-3 py-1 text-[10px] font-medium rounded-full transition ${
                               currentLinks.fb
                                 ? "bg-green-100 text-green-700"
-                                : "bg-indigo-100 text-indigo-700 hover:bg-indigo-200"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                             }`}
                           >
                             {currentLinks.fb ? "✓ Facebook Opened" : "Open Facebook"}
@@ -433,7 +433,7 @@ function Block({ title, data, color, limit = false }: any) {
   const colorMap: any = {
     green: "bg-green-100 text-green-700",
     blue: "bg-blue-100 text-blue-700",
-    indigo: "bg-indigo-100 text-indigo-700",
+    indigo: "bg-amber-100 text-amber-800",
     red: "bg-red-100 text-red-700"
   };
 
