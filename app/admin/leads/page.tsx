@@ -100,7 +100,7 @@ function FilterSelect({
       <select
         value={value}
         onChange={onChange}
-        className="appearance-none w-full h-10 rounded-lg bg-slate-50 border border-slate-200 pl-3 pr-8 text-xs font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition"
+        className="appearance-none w-full h-11 rounded-lg bg-slate-50 border border-slate-200 pl-3 pr-8 text-xs font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition"
       >
         {children}
       </select>
@@ -1042,13 +1042,13 @@ export default function AdminLeadsPage() {
         }
         actions={
           <>
-            <button onClick={() => setManualEntryOpen(true)} className="flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition">
+            <button onClick={() => setManualEntryOpen(true)} className="flex items-center gap-1.5 h-11 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition">
               🎣 Add Manual Lead
             </button>
-            <button onClick={() => setManualBookingOpen(true)} className="flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition">
+            <button onClick={() => setManualBookingOpen(true)} className="flex items-center gap-1.5 h-11 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition">
               🏆 Manual Booking Entry
             </button>
-            <Link href="/admin/leads/import" className="flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition">
+            <Link href="/admin/leads/import" className="flex items-center gap-1.5 h-11 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-semibold transition">
               <Upload size={14} />
               Import CSV
             </Link>
@@ -1154,7 +1154,7 @@ export default function AdminLeadsPage() {
           <button
             type="button"
             onClick={() => setRecyclingSoonFilter((v) => !v)}
-            className={`h-10 rounded-lg px-3 text-xs font-semibold border transition ${
+            className={`h-11 rounded-lg px-3 text-xs font-semibold border transition ${
               recyclingSoonFilter
                 ? "bg-amber-100 border-amber-300 text-amber-700"
                 : "bg-slate-50 border-slate-200 text-slate-600"
@@ -1166,7 +1166,7 @@ export default function AdminLeadsPage() {
           <button
             type="button"
             onClick={() => setPersonalOnlyFilter((v) => !v)}
-            className={`h-10 rounded-lg px-3 text-xs font-semibold border transition ${
+            className={`h-11 rounded-lg px-3 text-xs font-semibold border transition ${
               personalOnlyFilter
                 ? "bg-blue-100 border-blue-300 text-blue-700"
                 : "bg-slate-50 border-slate-200 text-slate-600"
@@ -1207,7 +1207,7 @@ export default function AdminLeadsPage() {
             <button
               onClick={handleTogglePreview}
               disabled={exportIsEmpty || previewLoading}
-              className={`flex items-center gap-1.5 h-10 px-3 rounded-lg text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed transition ${
+              className={`flex items-center gap-1.5 h-11 px-3 rounded-lg text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed transition ${
                 showPreviewTable ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"
               }`}
             >
@@ -1218,7 +1218,7 @@ export default function AdminLeadsPage() {
             <button
               onClick={() => handleExport("excel")}
               disabled={exportIsEmpty || exporting}
-              className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
+              className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
             >
               <FileSpreadsheet size={14} />
               {exporting ? "Exporting..." : `Excel${recyclingSoonFilter ? " (Page)" : ""}`}
@@ -1227,7 +1227,7 @@ export default function AdminLeadsPage() {
             <button
               onClick={() => handleExport("pdf")}
               disabled={exportIsEmpty || exporting}
-              className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
+              className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
             >
               <FileText size={14} />
               {exporting ? "Exporting..." : `PDF${recyclingSoonFilter ? " (Page)" : ""}`}
@@ -1240,13 +1240,13 @@ export default function AdminLeadsPage() {
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="flex-1 h-11 sm:h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
               />
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="flex-1 h-11 sm:h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
               />
             </div>
           )}
@@ -1376,7 +1376,7 @@ export default function AdminLeadsPage() {
               value={bulkReason}
               onChange={(e) => setBulkReason(e.target.value)}
               placeholder="Reason (required)"
-              className="flex-1 h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
+              className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs outline-none"
             />
 
             <FilterSelect value={bulkStageMode} onChange={(e) => setBulkStageMode(e.target.value as AdminReassignStageMode)} className="w-full sm:w-64">
@@ -1387,7 +1387,7 @@ export default function AdminLeadsPage() {
             <button
               onClick={() => setReassignDialogOpen(true)}
               disabled={bulkSubmitting || !bulkTargetEmployeeId || !bulkReason.trim() || !canBulkReassign(selectedLeadIds.size)}
-              className="h-10 px-4 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition shrink-0"
+              className="h-11 px-4 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition shrink-0"
             >
               {bulkSubmitting ? (bulkProgress ? `Reassigning ${bulkProgress.sent} of ${bulkProgress.total}...` : "Reassigning...") : `Reassign (${selectedLeadIds.size})`}
             </button>
@@ -1396,7 +1396,7 @@ export default function AdminLeadsPage() {
               onClick={() => setJunkDialogOpen(true)}
               disabled={junkSubmitting || selectedLeadIds.size > ADMIN_JUNK_MAX_PER_CALL}
               title={selectedLeadIds.size > ADMIN_JUNK_MAX_PER_CALL ? `Select at most ${ADMIN_JUNK_MAX_PER_CALL} leads to mark as junk` : undefined}
-              className="h-10 px-4 rounded-lg text-xs font-bold bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:opacity-60 transition shrink-0"
+              className="h-11 px-4 rounded-lg text-xs font-bold bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:opacity-60 transition shrink-0"
             >
               {`Mark as junk (${selectedLeadIds.size})`}
             </button>
@@ -1433,14 +1433,14 @@ export default function AdminLeadsPage() {
               <button
                 onClick={() => setReassignDialogOpen(false)}
                 disabled={bulkSubmitting}
-                className="h-10 px-4 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-60"
+                className="h-11 px-4 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-60"
               >
                 Cancel
               </button>
               <button
                 onClick={handleBulkReassign}
                 disabled={bulkSubmitting || !canBulkReassign(selectedLeadIds.size)}
-                className="h-10 px-4 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
+                className="h-11 px-4 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
               >
                 {bulkSubmitting ? (bulkProgress ? `Reassigning ${bulkProgress.sent} of ${bulkProgress.total}...` : "Reassigning...") : "Reassign"}
               </button>
@@ -1470,14 +1470,14 @@ export default function AdminLeadsPage() {
               <button
                 onClick={() => setJunkDialogOpen(false)}
                 disabled={junkSubmitting}
-                className="h-10 px-4 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-60"
+                className="h-11 px-4 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-60"
               >
                 Cancel
               </button>
               <button
                 onClick={handleBulkJunk}
                 disabled={junkSubmitting || !junkReason.trim()}
-                className="h-10 px-4 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60"
+                className="h-11 px-4 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60"
               >
                 {junkSubmitting ? "Marking..." : "Mark as junk"}
               </button>

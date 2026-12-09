@@ -57,8 +57,8 @@ for (const a of ADMIN_ADDED) {
 admin = admin.replace("lead_history!inner (\n          id, assigned_at,", "lead_history!inner (\n          assigned_at,").replace("            <LeadCardComponent\n", "            <AdminLeadCard\n");
 // 2026-12-09 (admin UI fix 2, user-approved): hash updated for colour classes only (no purple); logic, text and layout untouched.
 // 2026-12-09 (fix/new-and-whatsapp-freshness, user-approved, admin New = untouched rule): Status "New" uses
-// lib/adminNewFilter.ts, New defaults Type to Leads, label "New (not touched yet)".
-eq("admin page = main once the additive lines are taken out (bulk select / Reassign / Junk / confirm / select-all untouched)", sha(admin), "e1363ff14c589ff621841e426bbdad3c8be3dd65e7e65bc6610f703b0dbc6160");
+// lib/adminNewFilter.ts, New defaults Type to Leads, label "New (not touched yet)"; user-approved, class-only: taps h-10 -> h-11.
+eq("admin page = main once the additive lines are taken out (bulk select / Reassign / Junk / confirm / select-all untouched)", sha(admin), "f88a2a7654a9d8c994143ca3e41bce9c6e5d3e7ebaaebcaefaf94c16ab4f3b90");
 const COORD_ADDED = [
   'import AdminLeadCardV2 from "@/components/AdminLeadCardV2";\n',
   'import { useAdminCardMode } from "@/lib/adminCardMode";\n',
@@ -72,7 +72,8 @@ for (const a of COORD_ADDED) {
 }
 coord = coord.replace("                  <CoordinatorCard\n", "                  <AdminLeadCard\n");
 // 2026-12-09 (admin UI fix 1, user-approved): coordinator hash updated for classes only (44px tabs, scroll hint wrapper, no purple); logic untouched.
-eq("coordinator page = main once the additive lines are taken out (reassign / verify / remarks / exports untouched)", sha(coord), "250e68633b14199419f57efd0c0c4c8ec08b2d1cafc6b9e7eaaf393255558688");
+// 2026-12-09 (fix/new-and-whatsapp-freshness, user-approved, class-only): taps h-10 -> h-11, active tab slate/gold (no blue gradient).
+eq("coordinator page = main once the additive lines are taken out (reassign / verify / remarks / exports untouched)", sha(coord), "1ce29314e54581d8e405b387e6fd5c5ebe411257593707d588b81f5830fc0952");
 
 // 2) Old words and rules.
 const t = load("lib/adminCardText.ts");

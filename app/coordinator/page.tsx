@@ -113,7 +113,7 @@ function FilterSelect({
       <select
         value={value}
         onChange={onChange}
-        className="appearance-none w-full h-10 rounded-lg bg-slate-50 border border-slate-200 pl-3 pr-8 text-xs font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition"
+        className="appearance-none w-full h-11 rounded-lg bg-slate-50 border border-slate-200 pl-3 pr-8 text-xs font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition"
       >
         {children}
       </select>
@@ -1303,7 +1303,7 @@ export default function CoordinatorDashboard() {
             onClick={() => setActiveTab(tab.key)}
             className={`flex min-h-11 items-center gap-1.5 shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold transition ${
               activeTab === tab.key
-                ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-[0_4px_12px_rgba(37,99,235,0.3)]"
+                ? "bg-slate-900 text-white shadow-[inset_0_-2px_0_#D4AF37]"
                 : "bg-white text-slate-600 border border-slate-200"
             }`}
           >
@@ -1412,7 +1412,7 @@ export default function CoordinatorDashboard() {
               <div className="col-span-2 flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setManualEntryOpen(true)}
-                  className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100 transition"
+                  className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100 transition"
                 >
                   🎣 Add Manual Lead
                 </button>
@@ -1420,7 +1420,7 @@ export default function CoordinatorDashboard() {
                 <button
                   onClick={() => setShowPreviewTable((v) => !v)}
                   disabled={visibleLeads.length === 0}
-                  className={`flex items-center gap-1.5 h-10 px-3 rounded-lg text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed transition ${
+                  className={`flex items-center gap-1.5 h-11 px-3 rounded-lg text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed transition ${
                     showPreviewTable ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"
                   }`}
                 >
@@ -1431,7 +1431,7 @@ export default function CoordinatorDashboard() {
                 <button
                   onClick={() => handleExportLeads("excel")}
                   disabled={visibleLeads.length === 0 || exporting}
-                  className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
+                  className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
                 >
                   <FileSpreadsheet size={14} />
                   Excel
@@ -1440,7 +1440,7 @@ export default function CoordinatorDashboard() {
                 <button
                   onClick={() => handleExportLeads("pdf")}
                   disabled={visibleLeads.length === 0 || exporting}
-                  className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
+                  className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
                 >
                   <FileText size={14} />
                   PDF
@@ -1453,13 +1453,13 @@ export default function CoordinatorDashboard() {
                     type="date"
                     value={customStart}
                     onChange={(e) => setCustomStart(e.target.value)}
-                    className="flex-1 h-11 sm:h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                    className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
                   />
                   <input
                     type="date"
                     value={customEnd}
                     onChange={(e) => setCustomEnd(e.target.value)}
-                    className="flex-1 h-11 sm:h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                    className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
                   />
                 </div>
               )}
@@ -1569,13 +1569,13 @@ export default function CoordinatorDashboard() {
                   type="date"
                   value={summaryCustomStart}
                   onChange={(e) => setSummaryCustomStart(e.target.value)}
-                  className="h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                  className="h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
                 />
                 <input
                   type="date"
                   value={summaryCustomEnd}
                   onChange={(e) => setSummaryCustomEnd(e.target.value)}
-                  className="h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                  className="h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
                 />
               </>
             )}
@@ -1584,7 +1584,7 @@ export default function CoordinatorDashboard() {
               <button
                 onClick={() => handleExportSummary("excel")}
                 disabled={visibleSummaryRows.length === 0 || exporting}
-                className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
+                className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
               >
                 <FileSpreadsheet size={14} />
                 Excel
@@ -1592,7 +1592,7 @@ export default function CoordinatorDashboard() {
               <button
                 onClick={() => handleExportSummary("pdf")}
                 disabled={visibleSummaryRows.length === 0 || exporting}
-                className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
+                className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
               >
                 <FileText size={14} />
                 PDF
@@ -1733,7 +1733,7 @@ export default function CoordinatorDashboard() {
                                                       <button
                                                         onClick={() => handleLogRemark(l.leadHistoryId)}
                                                         disabled={!(remarkDraft[l.leadHistoryId] || "").trim() || remarkSubmittingId === l.leadHistoryId}
-                                                        className="shrink-0 h-10 px-3 rounded-lg bg-blue-600 text-white text-[11px] font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-blue-700 transition"
+                                                        className="shrink-0 h-11 px-3 rounded-lg bg-blue-600 text-white text-[11px] font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-blue-700 transition"
                                                       >
                                                         {remarkSubmittingId === l.leadHistoryId ? "Saving..." : "Log Remark"}
                                                       </button>
@@ -1801,13 +1801,13 @@ export default function CoordinatorDashboard() {
                                                             <button
                                                               onClick={() => handleForceReassign(l.id)}
                                                               disabled={!reassignTargetEmployeeId || !reassignReason.trim() || reassignSubmitting}
-                                                              className="h-10 px-3 rounded-lg bg-red-600 text-white text-[11px] font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-700 transition"
+                                                              className="h-11 px-3 rounded-lg bg-red-600 text-white text-[11px] font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-700 transition"
                                                             >
                                                               {reassignSubmitting ? "Reassigning..." : "Confirm Reassign"}
                                                             </button>
                                                             <button
                                                               onClick={() => setReassignOpenLeadId(null)}
-                                                              className="h-10 px-3 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-bold hover:bg-slate-200 transition"
+                                                              className="h-11 px-3 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-bold hover:bg-slate-200 transition"
                                                             >
                                                               Cancel
                                                             </button>
@@ -1875,7 +1875,7 @@ export default function CoordinatorDashboard() {
                 <button
                   onClick={() => handleExportVisits("excel")}
                   disabled={visibleVisits.length === 0 || exporting}
-                  className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
+                  className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
                 >
                   <FileSpreadsheet size={14} />
                   Excel
@@ -1883,7 +1883,7 @@ export default function CoordinatorDashboard() {
                 <button
                   onClick={() => handleExportVisits("pdf")}
                   disabled={visibleVisits.length === 0 || exporting}
-                  className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
+                  className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
                 >
                   <FileText size={14} />
                   PDF
@@ -1896,13 +1896,13 @@ export default function CoordinatorDashboard() {
                     type="date"
                     value={visitCustomStart}
                     onChange={(e) => setVisitCustomStart(e.target.value)}
-                    className="flex-1 h-11 sm:h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                    className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
                   />
                   <input
                     type="date"
                     value={visitCustomEnd}
                     onChange={(e) => setVisitCustomEnd(e.target.value)}
-                    className="flex-1 h-11 sm:h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                    className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
                   />
                 </div>
               )}
@@ -1990,7 +1990,7 @@ export default function CoordinatorDashboard() {
                           <button
                             disabled={verifying === visit.id}
                             onClick={() => verifyVisit(visit.id)}
-                            className="flex items-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-[0_4px_12px_rgba(16,185,129,0.3)] disabled:opacity-60"
+                            className="flex items-center gap-1.5 h-11 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-[0_4px_12px_rgba(16,185,129,0.3)] disabled:opacity-60"
                           >
                             <CheckCircle2 size={15} />
                             {verifying === visit.id ? "Verifying..." : "Verify"}
@@ -2000,7 +2000,7 @@ export default function CoordinatorDashboard() {
                               setDenyingVisitId(visit.id);
                               setDenyReason("");
                             }}
-                            className="flex items-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold text-red-700 bg-red-50 hover:bg-red-100 transition"
+                            className="flex items-center gap-1.5 h-11 px-4 rounded-xl text-sm font-bold text-red-700 bg-red-50 hover:bg-red-100 transition"
                           >
                             <XCircle size={15} />
                             Deny
@@ -2022,7 +2022,7 @@ export default function CoordinatorDashboard() {
                           <button
                             disabled={denySubmitting}
                             onClick={() => submitDeny(visit.id)}
-                            className="flex-1 h-10 rounded-xl text-sm font-semibold bg-red-600 text-white disabled:opacity-60"
+                            className="flex-1 h-11 rounded-xl text-sm font-semibold bg-red-600 text-white disabled:opacity-60"
                           >
                             {denySubmitting ? "Denying..." : "Confirm Deny"}
                           </button>
@@ -2032,7 +2032,7 @@ export default function CoordinatorDashboard() {
                               setDenyingVisitId(null);
                               setDenyReason("");
                             }}
-                            className="flex-1 h-10 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 disabled:opacity-60"
+                            className="flex-1 h-11 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 disabled:opacity-60"
                           >
                             Cancel
                           </button>
@@ -2083,7 +2083,7 @@ export default function CoordinatorDashboard() {
                 <button
                   onClick={() => handleExportSnoozes("excel")}
                   disabled={visibleSnoozeLog.length === 0 || exporting}
-                  className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
+                  className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-emerald-100 transition"
                 >
                   <FileSpreadsheet size={14} />
                   Excel
@@ -2091,7 +2091,7 @@ export default function CoordinatorDashboard() {
                 <button
                   onClick={() => handleExportSnoozes("pdf")}
                   disabled={visibleSnoozeLog.length === 0 || exporting}
-                  className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
+                  className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-100 transition"
                 >
                   <FileText size={14} />
                   PDF
@@ -2104,13 +2104,13 @@ export default function CoordinatorDashboard() {
                     type="date"
                     value={snoozeCustomStart}
                     onChange={(e) => setSnoozeCustomStart(e.target.value)}
-                    className="flex-1 h-11 sm:h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                    className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
                   />
                   <input
                     type="date"
                     value={snoozeCustomEnd}
                     onChange={(e) => setSnoozeCustomEnd(e.target.value)}
-                    className="flex-1 h-11 sm:h-10 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                    className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
                   />
                 </div>
               )}
