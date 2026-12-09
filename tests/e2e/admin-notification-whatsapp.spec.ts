@@ -181,6 +181,55 @@ test("WhatsApp: a row opens the employee's LIVE message (not the notification's 
   await page.screenshot({ path: `${WSHOTS}/list-${info.project.name}.png`, fullPage: true });
 });
 
+test("freshness: 'as of' is the counts' own time; a tap re-reads counts older than 60 s ('Updating counts...'); a failed re-read builds nothing", async ({ page, context }, info) => {
+  await setup(context, page);
+  await waMocks(context, "ok", { [E_A]: "919876543210", [E_B]: "917000011111" });
+  // Overrides the mock above: page-load reads are as of 1:55 PM; the next phase is slow (Updating...), as of 4:00 PM; then fails.
+  // (Dev mode may read twice on load, so counts are compared with the count after load.)
+  let phase: "load" | "later" | "fail" = "load";
+  const calls: number[] = [];
+  await context.route(`${FAKE_SUPABASE}/rest/v1/rpc/get_admin_employee_pending`, async (route) => {
+    calls.push(calls.length + 1);
+    if (phase === "load") return route.fulfill(json({ generated_at: iso(NOW - 5 * MIN), members: LIVE }));
+    if (phase === "later") {
+      await new Promise((r) => setTimeout(r, 1500));
+      return route.fulfill(json({ generated_at: iso(NOW + 120 * MIN), members: LIVE }));
+    }
+    return route.fulfill(json({ code: "PGRST202", message: "Could not find the function" }, 404));
+  });
+  await page.goto("/admin/notifications");
+  await expect(page.getByTestId(`wa-all-${E_A}`)).toContainText("5");
+  const sheet = page.getByTestId("wa-sheet");
+  await page.waitForTimeout(300);
+  const base = calls.length;
+  // Within 60 s: no new read; the message is as of the read (1:55 PM), not the page clock (2:00 PM).
+  await page.getByTestId(`wa-all-${E_A}`).click();
+  let t = await sheet.getByTestId("wa-text").inputValue();
+  expect(t).toContain("Your pending work as of *1:55 PM*");
+  expect(t).not.toContain("2:00 PM");
+  expect(calls.length).toBe(base);
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  // Two hours later: the tap re-reads first (buttons show "Updating counts..."), then the message is as of 4:00 PM.
+  phase = "later";
+  await page.clock.setFixedTime(new Date(NOW + 120 * MIN));
+  await page.getByTestId(`wa-all-${E_A}`).click();
+  await expect(page.getByTestId("wa-bar-updating")).toHaveText("Updating counts...");
+  await expect(page.getByTestId("wa-queue-start")).toBeDisabled();
+  await expect(page.getByTestId("wa-queue-start")).toHaveText(/Updating counts.../);
+  await page.screenshot({ path: `${WSHOTS}/updating-${info.project.name}.png` });
+  t = await sheet.getByTestId("wa-text").inputValue();
+  expect(t).toContain("Your pending work as of *4:00 PM*");
+  expect(calls.length).toBe(base + 1);
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  // Stale again and the re-read fails: no message from the old counts, the friendly message instead.
+  phase = "fail";
+  await page.clock.setFixedTime(new Date(NOW + 240 * MIN));
+  await page.getByTestId(`wa-all-${E_A}`).click();
+  await expect(page.getByTestId("wa-bar-off")).toContainText("Live counts unavailable. Try again.");
+  await expect(sheet).toHaveCount(0);
+  expect(calls.length).toBe(base + 2);
+});
+
 test("WhatsApp: no number -> Add number; a wrong number shows a clear error; a right one saves with +91; one data record -> its deep link", async ({ page, context }) => {
   await setup(context, page);
   const sets = await waMocks(context, "ok");

@@ -74,8 +74,11 @@ for (const f of ["app/leads/page.tsx", "app/data/page.tsx", "app/page.tsx"]) che
 check("login: next only for the sales employee branch (role routing unchanged)", (read("app/login/page.tsx").match(/safeNextPath\(/g) || []).length === 2 && read("app/login/page.tsx").includes('router.replace("/admin");'));
 
 // Panel: live counts only, leave, pilot, after-hours.
-check("panel: messages only from live counts; off / on leave / nothing pending disable the button", panel.includes("useEmployeePending()") && panel.includes("pendingGroups(m, live.calendar)") && panel.includes('"Live counts unavailable. Try again."') && panel.includes('"Nothing pending"') && panel.includes('ON_LEAVE = "On leave"') && panel.includes("m && !m.on_leave ?") && !/rowCount|employeeGroups|messageFor|kindOf/.test(panel));
+check("panel: messages only from live counts; off / on leave / nothing pending disable the button", panel.includes("useEmployeePending()") && read("lib/pendingFreshness.ts").includes("pendingGroups(m, calendar, generatedAt), generatedAt)") && panel.includes('"Live counts unavailable. Try again."') && panel.includes('"Nothing pending"') && panel.includes('ON_LEAVE = "On leave"') && read("lib/pendingFreshness.ts").includes("m && !m.on_leave ?") && !/rowCount|employeeGroups|messageFor|kindOf/.test(panel));
 check("panel: queue skips on-leave employees; selected-only pilot; after-hours warning", panel.includes("people.filter((p) => !p.onLeave && (!selectOnly || selected.has(p.id)))") && panel.includes('data-testid="wa-select-only"') && panel.includes('data-testid="wa-after-hours"') && panel.includes("SEND_HOURS = { from: 9, to: 20 }"));
+// 2026-12-09 freshness: a tap re-reads counts older than 60 s (shows "Updating counts..."), builds the message from that read,
+// and never stamps Date.now() as the "as of" time.
+check("freshness: tap re-reads stale counts, then builds from that read", read("lib/pendingFreshness.ts").includes("PENDING_MAX_AGE_MS = 60_000") && pend.includes("const ensureFresh = useCallback") && pend.includes("isFresh(s.fetchedAt, Date.now())") && pend.includes("generatedAt: dataTime(data, fetchedAt)") && panel.includes("const snap = await live.ensureFresh();") && panel.includes("messageFromSnapshot(snap.members.find((x) => x.employee_id === employeeId), live.calendar, snap.generatedAt)") && panel.includes('UPDATING = "Updating counts..."') && !/combinedMessage\([^)]*Date\.now\(\)/.test(panel) && !panel.includes("pendingGroups(m, live.calendar)"));
 check("live counts: one admin-only call, 8 s timeout, v3 shape only, no polling", pend.includes('rpc("get_admin_employee_pending").abortSignal(ctrl.signal)') && pend.includes("PENDING_TIMEOUT_MS = 8000") && pend.includes("list.every(isPendingMemberV3)") && !/setInterval\(/.test(pend));
 
 // FIXED-DATA TEST: message blocks vs the Employee Home helpers and the leads-list filters.
@@ -132,6 +135,17 @@ check("live counts: one admin-only call, 8 s timeout, v3 shape only, no polling"
   check("fixed data: each lead in one block only; total = distinct leads", ids === union.size && groups.find((g) => g.kind === "no_result").count === 2 && groups.find((g) => g.kind === "not_called_again").count === 1 && groups.find((g) => g.kind === "not_called_again").leadId === "nca" && groups.find((g) => g.kind === "no_activity").count === 1 && groups.find((g) => g.kind === "no_activity").leadId === "o-none");
   check("fixed data: priority order and due time", JSON.stringify(groups.map((g) => g.kind)) === JSON.stringify(["no_result", "reminder_overdue", "not_called_again", "no_activity", "followups_due", "snooze_today", "assigned", "assigned_data"]) && groups.find((g) => g.kind === "followups_due").dueAt === NOW + 4 * 3600e3);
   const msg = w.combinedMessage("A", groups, NOW);
+  {
+    // FRESHNESS TEST: counts read 2 hours ago -> the message says "as of" that read's time, not now; and the
+    // 30-minute grace is judged at that time (a click 10 min before the read is still in grace, even 2 hours later).
+    const fr = require(path.join(root, "lib/pendingFreshness.ts"));
+    const READ = NOW - 2 * 3600e3;
+    const mm = { ...member, not_called_again: ["x1"], due: [], missed: [], reminded: [], snooze: [], visits: [], new_data: [], sla: [row("g", { click: iso(READ - 10 * M), out: iso(READ - 3 * 3600e3) })] };
+    const old = fr.messageFromSnapshot(mm, cal, READ);
+    check("freshness: an old read keeps its own 'as of' time", old.includes(w.istClock(READ)) && (w.istClock(READ) === w.istClock(NOW) || !old.includes(w.istClock(NOW))));
+    check("freshness: grace is judged at the read time, not at build time", !pg.pendingGroups(mm, cal, READ).some((g) => g.kind === "no_result") && pg.pendingGroups(mm, cal, NOW).some((g) => g.kind === "no_result") && !/calls? need/i.test(old));
+    check("freshness: generated_at wins, else the fetch time; 60 s window", fr.dataTime({ generated_at: iso(READ) }, NOW) === Date.parse(iso(READ)) && fr.dataTime({}, NOW) === NOW && fr.isFresh(NOW - 59e3, NOW) && !fr.isFresh(NOW - 61e3, NOW) && !fr.isFresh(null, NOW));
+  }
   check("fixed data: message has no customer detail and no 'today'", !/today/i.test(words(msg)) && !/\d{10}/.test(msg.replace(/https?:\S+/g, "")));
 }
 

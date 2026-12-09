@@ -16,12 +16,13 @@ import LeadFullJourneyModal from "@/components/LeadFullJourneyModal";
 import { useEmployeeWhatsapp } from "@/lib/useEmployeeWhatsapp";
 import { useEmployeePending } from "@/lib/useEmployeePending";
 import { pendingGroups } from "@/lib/pendingGroups";
-import { combinedMessage } from "@/lib/whatsappNotify";
+import { messageFromSnapshot } from "@/lib/pendingFreshness";
 import { INK, TEXT2 } from "@/lib/leadCardLook";
 
 export type NotificationRow = { id: string | number; employee_id?: string | null; employee_name?: string | null; related_lead_id?: string | null };
 export const LIVE_OFF = "Live counts unavailable. Try again.";
 export const ON_LEAVE = "On leave";
+export const UPDATING = "Updating counts...";
 // Working hours for sending (IST): 9 AM to 8 PM; outside them the card shows a warning (sending still possible).
 export const SEND_HOURS = { from: 9, to: 20 };
 const OPENED_KEY = "admin-wa-opened:v1";
@@ -69,26 +70,28 @@ export function useNotificationWhatsApp(): { rowActions: (item: NotificationRow)
   // Live pending work per employee (count > 0 only), most pending first; on-leave employees shown but never sent to.
   const people = useMemo(() => {
     if (live.state !== "ok") return [] as { id: string; name: string; count: number; onLeave: boolean }[];
+    const at = live.generatedAt ?? Date.now();
     return live.members
-      .map((m) => ({ id: m.employee_id, name: m.name ?? "Employee", onLeave: m.on_leave, count: pendingGroups(m, live.calendar).reduce((s, g) => s + g.count, 0) }))
+      .map((m) => ({ id: m.employee_id, name: m.name ?? "Employee", onLeave: m.on_leave, count: pendingGroups(m, live.calendar, at).reduce((s, g) => s + g.count, 0) }))
       .filter((p) => p.count > 0)
       .sort((a, b) => Number(a.onLeave) - Number(b.onLeave) || b.count - a.count || a.name.localeCompare(b.name));
-  }, [live.members, live.state, live.calendar]);
+  }, [live.members, live.state, live.calendar, live.generatedAt]);
   const byId = useMemo(() => new Map(live.members.map((m) => [m.employee_id, m])), [live.members]);
   // The queue: everyone with pending work who is not on leave, or only the selected chips in pilot mode.
   const queue = useMemo(() => people.filter((p) => !p.onLeave && (!selectOnly || selected.has(p.id))), [people, selectOnly, selected]);
-  // The message is built when the admin opens it: counts and the "as of" time are of that moment.
-  const liveMessage = (employeeId: string) => {
-    const m = byId.get(employeeId);
-    return m && !m.on_leave ? combinedMessage(m.name, pendingGroups(m, live.calendar), Date.now()) : "";
-  };
-  const openFor = (employeeId: string, name: string, key: string, queueIndex?: number) => {
-    const message = liveMessage(employeeId);
+  // Row state (enabled / "Nothing pending") from the counts on screen, as of their own read time.
+  const liveMessage = (employeeId: string) => messageFromSnapshot(byId.get(employeeId), live.calendar, live.generatedAt ?? Date.now());
+  // A tap re-reads the counts first when the last read is over a minute old; the message is built from that read.
+  const openFor = async (employeeId: string, name: string, key: string, queueIndex?: number) => {
+    if (live.refreshing) return;
+    const snap = await live.ensureFresh();
+    if (!snap) return; // the read failed: the bar shows "Live counts unavailable. Try again."
+    const message = messageFromSnapshot(snap.members.find((x) => x.employee_id === employeeId), live.calendar, snap.generatedAt);
     if (message) setSheet({ employeeId, employeeName: name, message, key, queue: queueIndex });
   };
   const openQueue = (i: number) => {
     const p = queue[i];
-    if (p) openFor(p.id, p.name, `all:${p.id}:${dayKey()}`, i);
+    if (p) void openFor(p.id, p.name, `all:${p.id}:${dayKey()}`, i);
   };
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -106,7 +109,7 @@ export function useNotificationWhatsApp(): { rowActions: (item: NotificationRow)
     const member = byId.get(item.employee_id);
     const message = live.state === "ok" ? liveMessage(item.employee_id) : "";
     const reason =
-      live.state === "loading" ? "Loading live counts…" : live.state === "off" ? LIVE_OFF : member?.on_leave ? ON_LEAVE : wa.state === "off" ? "WhatsApp numbers are not set up yet" : !message ? "Nothing pending" : null;
+      live.state === "loading" ? "Loading live counts…" : live.refreshing ? UPDATING : live.state === "off" ? LIVE_OFF : member?.on_leave ? ON_LEAVE : wa.state === "off" ? "WhatsApp numbers are not set up yet" : !message ? "Nothing pending" : null;
     return (
       <div className="flex flex-wrap items-center gap-2 sm:justify-end" data-testid={`wa-row-${item.id}`}>
         <button type="button" onClick={() => (lead ? setJourney(lead) : router.push("/admin/leads"))} data-testid={`wa-open-item-${item.id}`}
@@ -114,10 +117,12 @@ export function useNotificationWhatsApp(): { rowActions: (item: NotificationRow)
           <ArrowUpRight size={16} aria-hidden /> Open
         </button>
         <button type="button" disabled={reason !== null} data-testid={`wa-btn-${item.id}`} data-has-number={has ? "1" : "0"} title={reason ?? undefined}
-          onClick={() => openFor(item.employee_id!, member?.name ?? item.employee_name ?? "Employee", key)}
+          onClick={() => void openFor(item.employee_id!, member?.name ?? item.employee_name ?? "Employee", key)}
           className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-[14px] font-bold disabled:cursor-not-allowed disabled:opacity-60 ${has && reason === null ? GREEN_BUTTON : "bg-white"}`}
           style={has && reason === null ? undefined : { color: "#166534", boxShadow: "inset 0 0 0 1px #c9ecd8" }}>
-          {reason === "Nothing pending" || reason === ON_LEAVE ? (
+          {reason === UPDATING ? (
+            <><RefreshCw size={16} className="animate-spin" aria-hidden /> {UPDATING}</>
+          ) : reason === "Nothing pending" || reason === ON_LEAVE ? (
             <><Check size={16} aria-hidden /> {reason}</>
           ) : has ? (
             <><MessageCircle size={16} aria-hidden /> WhatsApp</>
@@ -134,9 +139,9 @@ export function useNotificationWhatsApp(): { rowActions: (item: NotificationRow)
     <section className="mb-4 rounded-[20px] bg-gradient-to-b from-[#FFFDF8] to-white p-4 sm:p-5" style={{ outline: "1px solid #e6d9bb", outlineOffset: -1 }} data-testid="wa-bar">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="flex items-center gap-2 text-[16px] font-bold" style={{ color: INK }}><MessageCircle size={18} className="text-[#16a34a]" aria-hidden /> WhatsApp by employee</h2>
-        <button type="button" onClick={() => openQueue(0)} disabled={live.state !== "ok" || wa.state !== "ok" || queue.length === 0} data-testid="wa-queue-start"
+        <button type="button" onClick={() => openQueue(0)} disabled={live.state !== "ok" || live.refreshing || wa.state !== "ok" || queue.length === 0} data-testid="wa-queue-start"
           className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-[14px] font-bold disabled:opacity-60 sm:w-auto ${GREEN_BUTTON}`}>
-          <Send size={16} aria-hidden /> Start queue ({queue.length})
+          <Send size={16} aria-hidden /> {live.refreshing ? UPDATING : `Start queue (${queue.length})`}
         </button>
       </div>
       {afterHours && (
@@ -144,6 +149,7 @@ export function useNotificationWhatsApp(): { rowActions: (item: NotificationRow)
           <AlertTriangle size={15} aria-hidden /> It is outside working hours (9 AM to 8 PM). Messages now may disturb the team.
         </p>
       )}
+      {live.state === "ok" && live.refreshing && <p className="mt-2 text-[13px] font-semibold" style={{ color: TEXT2 }} role="status" data-testid="wa-bar-updating">{UPDATING}</p>}
       {live.state === "loading" && <p className="mt-2 text-[13px] font-semibold" style={{ color: TEXT2 }} data-testid="wa-bar-loading">Loading live counts…</p>}
       {live.state === "off" && (
         <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#92400e]" data-testid="wa-bar-off">
@@ -168,8 +174,8 @@ export function useNotificationWhatsApp(): { rowActions: (item: NotificationRow)
               const qi = queue.findIndex((x) => x.id === p.id);
               return (
                 <li key={p.id} className="min-w-0 max-w-full">
-                  <button type="button" disabled={wa.state !== "ok" || p.onLeave} data-testid={`wa-all-${p.id}`} aria-pressed={selectOnly ? picked : undefined} data-on-leave={p.onLeave ? "1" : "0"}
-                    onClick={() => (selectOnly ? toggle(p.id) : openFor(p.id, p.name, k, qi >= 0 ? qi : undefined))}
+                  <button type="button" disabled={wa.state !== "ok" || p.onLeave || live.refreshing} data-testid={`wa-all-${p.id}`} aria-pressed={selectOnly ? picked : undefined} data-on-leave={p.onLeave ? "1" : "0"}
+                    onClick={() => (selectOnly ? toggle(p.id) : void openFor(p.id, p.name, k, qi >= 0 ? qi : undefined))}
                     className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-[22px] px-3.5 py-1.5 text-left text-[13.5px] font-semibold leading-snug disabled:opacity-60 ${selectOnly && picked ? "bg-[#e2f7eb]" : "bg-white"}`}
                     style={{ color: TEXT2, boxShadow: `inset 0 0 0 ${selectOnly && picked ? "2px #16a34a" : "1px #e6d9bb"}` }}>
                     {opened[k] ? <Check size={15} className="shrink-0 text-[#16a34a]" aria-label="opened" /> : null}
