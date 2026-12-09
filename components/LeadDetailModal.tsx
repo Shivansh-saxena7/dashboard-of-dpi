@@ -48,6 +48,17 @@ export interface LeadDetailLead {
   // than 2h after it was created needs a note (log_site_visit_atomic).
   isPersonalLead?: boolean;
   createdAt?: string | null;
+  // 2026-12-09 (result nudge, display only): this assignment's last call tap and last result time.
+  lastCallClickAt?: string | null;
+  outcomeAt?: string | null;
+}
+
+export const RESULT_NUDGE = "This call still needs a result. Choose one to finish.";
+// A call tap with no result saved after it (same rule as the Home's "calls need a result", without the grace).
+export function callNeedsResult(clickAt: string | null | undefined, outcomeAt: string | null | undefined): boolean {
+  if (!clickAt) return false;
+  const c = Date.parse(clickAt);
+  return Number.isFinite(c) && (!outcomeAt || Date.parse(outcomeAt) < c);
 }
 
 interface LeadNote {
@@ -85,6 +96,10 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
   const [notes, setNotes] = useState<LeadNote[]>([]);
   const [loadingNotes, setLoadingNotes] = useState(true);
   const [selectedStatus, setSelectedStatus] = useState<LeadStatus | null>(null);
+  // Result nudge (2026-12-09): soft and display only; saving is never blocked.
+  const [clickAt, setClickAt] = useState<string | null>(lead.lastCallClickAt ?? null);
+  const [resultAt, setResultAt] = useState<string | null>(lead.outcomeAt ?? null);
+  const [resultNudge, setResultNudge] = useState(false);
   // Call Quality "How did you talk?" (2026-10-29), sent with the status.
   const [contactMethod, setContactMethod] = useState<ContactMethod>("CRM_CALL");
   const [noteText, setNoteText] = useState("");
@@ -210,6 +225,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
   // click from here (rather than the card) never recorded
   // first_call_at/first_whatsapp_at.
   function handleCallClick() {
+    setClickAt(new Date().toISOString());
     logCallClick(lead.leadHistoryId, lead.id);
   }
 
@@ -295,6 +311,13 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
       clearLeadUpdateDraft(lead.id);
       setKeptDraft(false);
       toast.success("Update logged.");
+      // Note / reminder only, while a call still needs a result: a gentle reminder under the buttons (the save stands).
+      if (selectedStatus) {
+        setResultAt(new Date().toISOString());
+        setResultNudge(false);
+      } else {
+        setResultNudge(callNeedsResult(clickAt, resultAt));
+      }
 
       onUpdated({
         status: selectedStatus || undefined,
@@ -1007,6 +1030,11 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
                 {submitting ? <Loader2 className="animate-spin" size={16} /> : <Send size={15} />}
                 {submitting ? "Logging..." : "Log Update"}
               </motion.button>
+              {resultNudge && !submitting && (
+                <p role="status" data-testid="result-nudge" className="mt-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] font-semibold text-amber-800">
+                  {RESULT_NUDGE}
+                </p>
+              )}
               {keptDraft && !submitting && (
                 <button onClick={discardKeptUpdate} className="mt-2 w-full text-center text-xs font-semibold text-slate-500 hover:text-slate-800">
                   Discard kept update

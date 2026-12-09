@@ -1217,7 +1217,9 @@ export default function LeadList({ employeeId }: LeadListProps) {
             pauseVerifiedByName: selectedLead.lead_history[0]?.pause_verified_by?.name ?? null,
             pauseVerifiedAt: selectedLead.lead_history[0]?.pause_verified_at ?? null,
             isPersonalLead: Boolean(selectedLead.is_personal_lead),
-            createdAt: selectedLead.created_at ?? null
+            createdAt: selectedLead.created_at ?? null,
+            lastCallClickAt: selectedLead.lead_history[0]?.last_call_click_at ?? null,
+            outcomeAt: selectedLead.lead_history[0]?.outcome_at ?? null
           }}
           onClose={() => {
             // Scroll-preserve on detail-close (2026-10-01) — same gap

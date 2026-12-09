@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { mockSupabase, type MockState } from "./mockSupabase";
 
@@ -90,4 +91,34 @@ test("Data: first save lost to the network, automatic retry saves it once", asyn
   await saveNotConnected(page);
   await expect(page.getByText("Update logged.")).toBeVisible({ timeout: 20_000 });
   expect(savesFor("data-30")).toBe(1);
+});
+
+// Result nudge (2026-12-09): soft and display only. A note saved while a call still needs a result is saved as before,
+// then a gentle line asks for a result; saving a result clears it; with no pending call it never shows.
+test("Leads: note only after a call with no result -> saved, then a gentle 'needs a result' line; a result clears it", async ({ page }, info) => {
+  const lead = state.leads.find((l) => l.id === "lead-41")!;
+  const h = lead.lead_history[0] as { last_call_click_at: string | null; outcome_at: string | null };
+  h.last_call_click_at = new Date(Date.now() - 2 * 3600e3).toISOString();
+  h.outcome_at = new Date(Date.now() - 3 * 3600e3).toISOString();
+  await openLead(page, "/leads", "lead-41", "Test Lead 41");
+  await page.getByPlaceholder("Add a note (optional)...").fill("Asked to call back later");
+  await page.getByRole("button", { name: /Log Update/ }).click();
+  await expect(page.getByText("Update logged.")).toBeVisible();
+  expect(savesFor("lead-41")).toBe(1);
+  expect(state.updates.find((u) => u.p_lead_id === "lead-41")!.p_new_status).toBeNull();
+  await expect(page.getByTestId("result-nudge")).toHaveText("This call still needs a result. Choose one to finish.");
+  fs.mkdirSync("C:/work/reports/fix_new_whatsapp", { recursive: true });
+  await page.getByTestId("result-nudge").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `C:/work/reports/fix_new_whatsapp/lead-detail-nudge-${info.project.name}.png` });
+  await saveNotConnected(page);
+  await expect(page.getByTestId("result-nudge")).toHaveCount(0);
+  expect(savesFor("lead-41")).toBe(2);
+});
+
+test("Leads: note only with no pending call -> no nudge", async ({ page }) => {
+  await openLead(page, "/leads", "lead-42", "Test Lead 42");
+  await page.getByPlaceholder("Add a note (optional)...").fill("General note");
+  await page.getByRole("button", { name: /Log Update/ }).click();
+  await expect(page.getByText("Update logged.")).toBeVisible();
+  await expect(page.getByTestId("result-nudge")).toHaveCount(0);
 });
