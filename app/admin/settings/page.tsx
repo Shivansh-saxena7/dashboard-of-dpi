@@ -7,7 +7,10 @@ import { authedFetch } from "@/lib/authedFetch";
 import toast, { Toast } from "react-hot-toast";
 
 import PageHeader from "@/components/PageHeader";
+import ScrollHintRow from "@/components/ScrollHintRow";
 import CallQualitySettingsCard from "@/components/CallQualitySettingsCard";
+const SETTINGS_SECTIONS = [{"id":"credentials","label":"Login"},{"id":"admins","label":"Admins"},{"id":"geofence","label":"Geofence"},{"id":"sla","label":"Lead SLA"},{"id":"shift","label":"Shift"},{"id":"report","label":"Work Report"},{"id":"quality","label":"Call Quality"}] as const;
+
 export default function SettingsPage() {
   const [employees, setEmployees] = useState<any[]>([]);
 
@@ -17,6 +20,7 @@ export default function SettingsPage() {
 
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mobileSection, setMobileSection] = useState("credentials");
 
   // ✅ Multi Admin section state
   const [selectedAdminEmployee, setSelectedAdminEmployee] = useState("");
@@ -473,6 +477,10 @@ export default function SettingsPage() {
     }
   }
 
+  // 2026-12-09 (admin UI fix 3): on phones the long page is split into tabs (one section at a time); on wide screens
+  // every section shows as before. Only visibility changes — every field and save button is the same.
+  const sectionClass = (id: string) => (mobileSection === id ? "" : "hidden lg:block");
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -481,17 +489,35 @@ export default function SettingsPage() {
   description="Manage application settings"
       />
 
+      <div className="lg:hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+        <ScrollHintRow fade="white" className="gap-1.5">
+          {SETTINGS_SECTIONS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setMobileSection(t.id)}
+              aria-pressed={mobileSection === t.id}
+              className={`h-11 shrink-0 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition ${
+                mobileSection === t.id ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-[#F3ECDA]/60"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </ScrollHintRow>
+      </div>
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="
+        className={`${sectionClass("credentials")}
 bg-white
 rounded-[24px]
 border
 border-slate-100
 shadow-md
 p-6
-"
+`}
       >
         <h2
           className="
@@ -573,14 +599,13 @@ outline-none
             onClick={updateCredentials}
             disabled={loading}
             className="
-w-full
+w-full sm:w-auto sm:min-w-[220px] px-6
 h-12
 rounded-xl
 font-semibold
 text-white
-bg-gradient-to-r
-from-blue-600
-to-cyan-500
+bg-slate-900
+hover:bg-slate-800
 disabled:opacity-60
 "
           >
@@ -591,14 +616,14 @@ disabled:opacity-60
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="
+        className={`${sectionClass("admins")}
 bg-white
 rounded-[24px]
 border
 border-slate-100
 shadow-md
 p-6
-"
+`}
       >
         <h2
           className="
@@ -648,9 +673,8 @@ h-12
 rounded-xl
 font-semibold
 text-white
-bg-gradient-to-r
-from-blue-600
-to-cyan-500
+bg-slate-900
+hover:bg-slate-800
 disabled:opacity-50
 "
             >
@@ -668,10 +692,11 @@ disabled:opacity-50
 h-12
 rounded-xl
 font-semibold
-text-white
-bg-gradient-to-r
-from-red-500
-to-rose-500
+text-red-600
+bg-white
+border
+border-red-200
+hover:bg-red-50
 disabled:opacity-50
 "
             >
@@ -684,14 +709,14 @@ disabled:opacity-50
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="
+        className={`${sectionClass("geofence")}
 bg-white
 rounded-[24px]
 border
 border-slate-100
 shadow-md
 p-6
-"
+`}
       >
         <h2
           className="
@@ -713,14 +738,13 @@ mb-5
             onClick={useMyLocation}
             disabled={locating}
             className="
-w-full
+w-full sm:w-auto sm:min-w-[220px] px-6
 h-12
 rounded-xl
 font-semibold
 text-white
-bg-gradient-to-r
-from-blue-600
-to-cyan-500
+bg-slate-900
+hover:bg-slate-800
 disabled:opacity-60
 "
           >
@@ -790,14 +814,13 @@ outline-none
             onClick={saveGeofenceSettings}
             disabled={geoLoading}
             className="
-w-full
+w-full sm:w-auto sm:min-w-[220px] px-6
 h-12
 rounded-xl
 font-semibold
 text-white
-bg-gradient-to-r
-from-blue-600
-to-cyan-500
+bg-slate-900
+hover:bg-slate-800
 disabled:opacity-60
 "
           >
@@ -809,14 +832,14 @@ disabled:opacity-60
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="
+        className={`${sectionClass("sla")}
 bg-white
 rounded-[24px]
 border
 border-slate-100
 shadow-md
 p-6
-"
+`}
       >
         <h2
           className="
@@ -923,14 +946,13 @@ outline-none
             onClick={saveSlaOfficeHours}
             disabled={slaHoursLoading}
             className="
-w-full
+w-full sm:w-auto sm:min-w-[220px] px-6
 h-12
 rounded-xl
 font-semibold
 text-white
-bg-gradient-to-r
-from-blue-600
-to-cyan-500
+bg-slate-900
+hover:bg-slate-800
 disabled:opacity-60
 "
           >
@@ -942,14 +964,14 @@ disabled:opacity-60
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="
+        className={`${sectionClass("shift")}
 bg-white
 rounded-[24px]
 border
 border-slate-100
 shadow-md
 p-6
-"
+`}
       >
         <h2
           className="
@@ -1091,14 +1113,13 @@ outline-none
             onClick={saveShiftTiming}
             disabled={shiftTimingLoading}
             className="
-w-full
+w-full sm:w-auto sm:min-w-[220px] px-6
 h-12
 rounded-xl
 font-semibold
 text-white
-bg-gradient-to-r
-from-blue-600
-to-cyan-500
+bg-slate-900
+hover:bg-slate-800
 disabled:opacity-60
 "
           >
@@ -1110,14 +1131,14 @@ disabled:opacity-60
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="
+        className={`${sectionClass("report")}
 bg-white
 rounded-[24px]
 border
 border-slate-100
 shadow-md
 p-6
-"
+`}
       >
         <h2
           className="
@@ -1161,14 +1182,13 @@ outline-none
             onClick={saveWorkReportSettings}
             disabled={workReportLoading}
             className="
-w-full
+w-full sm:w-auto sm:min-w-[220px] px-6
 h-12
 rounded-xl
 font-semibold
 text-white
-bg-gradient-to-r
-from-blue-600
-to-cyan-500
+bg-slate-900
+hover:bg-slate-800
 disabled:opacity-60
 "
           >
@@ -1177,7 +1197,9 @@ disabled:opacity-60
         </div>
       </motion.div>
 
-      <CallQualitySettingsCard />
+      <div className={sectionClass("quality")}>
+        <CallQualitySettingsCard />
+      </div>
     </div>
   );
 }
