@@ -143,7 +143,7 @@ export default function AdminLeadTransfersPage() {
         <button
           onClick={() => setTab("PENDING")}
           className={`text-xs font-bold px-4 py-2 rounded-full transition ${
-            tab === "PENDING" ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600"
+            tab === "PENDING" ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-600"
           }`}
         >
           Pending {pending.length > 0 && `(${pending.length})`}
@@ -151,7 +151,7 @@ export default function AdminLeadTransfersPage() {
         <button
           onClick={() => setTab("HISTORY")}
           className={`text-xs font-bold px-4 py-2 rounded-full transition ${
-            tab === "HISTORY" ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-600"
+            tab === "HISTORY" ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-600"
           }`}
         >
           History

@@ -66,7 +66,7 @@ export default function EmployeeList({
 
       </div>
 
-      <div className="bg-gradient-to-r from-violet-50 via-pink-50 to-purple-50 border border-violet-100 rounded-2xl p-4 mb-4">
+      <div className="bg-gradient-to-r from-amber-50 via-pink-50 to-amber-50 border border-amber-100 rounded-2xl p-4 mb-4">
 
         <div className="flex items-start justify-between gap-3">
 
@@ -87,7 +87,7 @@ export default function EmployeeList({
 
           </div>
 
-          <div className="h-12 w-12 rounded-full bg-violet-500 text-white flex items-center justify-center font-bold text-lg shadow-md">
+          <div className="h-12 w-12 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-md">
 
             {employeeName?.charAt(0)}
 
@@ -135,13 +135,13 @@ export default function EmployeeList({
 
         </div>
 
-        <div className="bg-violet-50 border border-violet-100 rounded-2xl p-3">
+        <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3">
 
           <p className="text-xs text-gray-500">
             Performance
           </p>
 
-          <h4 className="text-2xl font-bold text-violet-600 mt-1">
+          <h4 className="text-2xl font-bold text-amber-700 mt-1">
             {performance}%
           </h4>
 

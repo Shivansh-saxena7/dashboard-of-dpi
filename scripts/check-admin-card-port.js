@@ -67,7 +67,8 @@ for (const a of COORD_ADDED) {
   coord = coord.replace(a, "");
 }
 coord = coord.replace("                  <CoordinatorCard\n", "                  <AdminLeadCard\n");
-eq("coordinator page = main once the additive lines are taken out (reassign / verify / remarks / exports untouched)", sha(coord), "8385344d9ea01589d68ef6e00117c6f283409da3240cad057c2f5c6a38721deb");
+// 2026-12-09 (admin UI fix 1, user-approved): coordinator hash updated for classes only (44px tabs, scroll hint wrapper, no purple); logic untouched.
+eq("coordinator page = main once the additive lines are taken out (reassign / verify / remarks / exports untouched)", sha(coord), "250e68633b14199419f57efd0c0c4c8ec08b2d1cafc6b9e7eaaf393255558688");
 
 // 2) Old words and rules.
 const t = load("lib/adminCardText.ts");

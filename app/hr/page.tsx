@@ -15,7 +15,7 @@ interface Stats {
 
 const QUICK_LINKS = [
   { name: "Attendance", href: "/hr/attendance", icon: Clock, color: "text-blue-600 bg-blue-50", description: "Daily tracking, manual overrides" },
-  { name: "Candidates", href: "/hr/candidates", icon: GraduationCap, color: "text-violet-600 bg-violet-50", description: "Pipeline, interviews, offers" },
+  { name: "Candidates", href: "/hr/candidates", icon: GraduationCap, color: "text-amber-700 bg-amber-50", description: "Pipeline, interviews, offers" },
   { name: "Documents", href: "/hr/documents", icon: FileText, color: "text-amber-600 bg-amber-50", description: "Templates, generated letters" },
   { name: "Salary", href: "/hr/salary", icon: IndianRupee, color: "text-emerald-600 bg-emerald-50", description: "Pay policy, employee setup" },
   { name: "SIM / Email", href: "/hr/sim-assignments", icon: Smartphone, color: "text-cyan-600 bg-cyan-50", description: "Company SIM & email assignment" }
@@ -77,7 +77,7 @@ export default function HrHomePage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={Users} label="Active Employees" value={stats?.activeEmployees} color="text-blue-600 bg-blue-50" />
-        <StatCard icon={UserPlus} label="Candidates in Pipeline" value={stats?.candidatesInPipeline} color="text-violet-600 bg-violet-50" />
+        <StatCard icon={UserPlus} label="Candidates in Pipeline" value={stats?.candidatesInPipeline} color="text-amber-700 bg-amber-50" />
         <StatCard
           icon={AlertTriangle}
           label="Missing Basic Pay"

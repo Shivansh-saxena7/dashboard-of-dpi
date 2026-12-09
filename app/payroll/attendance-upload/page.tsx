@@ -312,7 +312,7 @@ export default function AttendanceUploadPage() {
               <Download size={14} /> Download Template — {monthLabel(month)}
             </button>
 
-            <label className="h-10 px-4 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition flex items-center gap-1.5 cursor-pointer">
+            <label className="h-10 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition flex items-center gap-1.5 cursor-pointer">
               <Upload size={14} /> {parsing ? "Parsing..." : "Upload Filled Template"}
               <input type="file" accept=".csv" onChange={handleFileSelect} className="hidden" disabled={parsing} />
             </label>

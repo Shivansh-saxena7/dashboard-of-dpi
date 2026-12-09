@@ -1,5 +1,7 @@
 "use client";
 
+import ScrollHintRow from "@/components/ScrollHintRow";
+
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
@@ -1294,12 +1296,12 @@ export default function CoordinatorDashboard() {
 
   return (
     <div>
-      <div className="flex gap-2 overflow-x-auto pb-1 mb-5">
+      <ScrollHintRow className="gap-2 pb-1 mb-5">
         {tabs.map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`flex items-center gap-1.5 shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold transition ${
+            className={`flex min-h-11 items-center gap-1.5 shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold transition ${
               activeTab === tab.key
                 ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-[0_4px_12px_rgba(37,99,235,0.3)]"
                 : "bg-white text-slate-600 border border-slate-200"
@@ -1317,7 +1319,7 @@ export default function CoordinatorDashboard() {
             )}
           </button>
         ))}
-      </div>
+      </ScrollHintRow>
 
       {activeTab === "LEADS" && (
         <div className="space-y-4">
@@ -1951,7 +1953,7 @@ export default function CoordinatorDashboard() {
                             themselves — show when it was created and how soon the visit
                             was logged, plus the note required for a visit < 2h after. */}
                         {visit.leads?.is_personal_lead && (
-                          <div className="mt-1.5 rounded-lg bg-violet-50 border border-violet-100 px-2.5 py-1.5 text-[11px] text-violet-800 space-y-0.5">
+                          <div className="mt-1.5 rounded-lg bg-amber-50 border border-amber-100 px-2.5 py-1.5 text-[11px] text-amber-900 space-y-0.5">
                             <p>
                               <span className="font-bold">🔖 Personal lead</span>
                               {visit.leads.created_at && (
@@ -2145,7 +2147,7 @@ export default function CoordinatorDashboard() {
                         status === "Cancelled"
                           ? "bg-slate-100 text-slate-500"
                           : status === "Active"
-                          ? "bg-indigo-50 text-indigo-700"
+                          ? "bg-blue-50 text-blue-700"
                           : "bg-slate-100 text-slate-500"
                       }`}
                     >

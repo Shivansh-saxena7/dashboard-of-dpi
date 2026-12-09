@@ -1,6 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
+import ScrollHintRow from "./ScrollHintRow";
 
 export interface SectionTab {
   id: string;
@@ -20,8 +21,9 @@ export interface SectionTab {
 // "All Employees" pill).
 export function SectionTabBar({ tabs, activeTab, onTabChange }: { tabs: SectionTab[]; activeTab: string; onTabChange: (id: string) => void }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-1.5 overflow-x-auto">
-      <div className="flex gap-1.5 min-w-max">
+    // 2026-12-09: scroll hint (fade + arrow) when the tabs do not fit (phones); tabs 44px tall.
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-1.5">
+      <ScrollHintRow fade="white" className="gap-1.5">
         {tabs.map((tab) => {
           const active = tab.id === activeTab;
           const Icon = tab.icon;
@@ -29,7 +31,7 @@ export function SectionTabBar({ tabs, activeTab, onTabChange }: { tabs: SectionT
             <button
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
-              className={`h-10 px-4 rounded-xl text-sm font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
+              className={`h-11 shrink-0 px-4 rounded-xl text-sm font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
                 active ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-50"
               }`}
             >
@@ -38,7 +40,7 @@ export function SectionTabBar({ tabs, activeTab, onTabChange }: { tabs: SectionT
             </button>
           );
         })}
-      </div>
+      </ScrollHintRow>
     </div>
   );
 }

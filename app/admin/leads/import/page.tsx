@@ -1157,7 +1157,7 @@ export default function ImportLeadsPage() {
               <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-100 p-3">
                 <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
                 <p className="text-xs text-amber-800">
-                  Abhi koi employee shift-started nahi hai — leads unassigned reh jayengi. Import ke baad, jab koi shift start kare, "Retry Distribution" (Import History mein) use karna hoga.
+                  No employee has started their shift yet, so these leads will stay unassigned. After the import, once someone starts their shift, use "Retry Distribution" (in Import History).
                 </p>
               </div>
             )
@@ -1173,9 +1173,9 @@ export default function ImportLeadsPage() {
               <p className="text-2xl font-bold text-amber-700 mt-1">{duplicateCount}</p>
             </div>
             {leadType === "DATA" && (
-              <div className="rounded-xl bg-violet-50 p-4">
-                <p className="text-[10px] uppercase tracking-wide text-violet-600 font-bold">Already an active Lead (skipped)</p>
-                <p className="text-2xl font-bold text-violet-700 mt-1">{activeLeadCount}</p>
+              <div className="rounded-xl bg-amber-50 p-4">
+                <p className="text-[10px] uppercase tracking-wide text-amber-700 font-bold">Already an active Lead (skipped)</p>
+                <p className="text-2xl font-bold text-amber-800 mt-1">{activeLeadCount}</p>
               </div>
             )}
             <div className="rounded-xl bg-red-50 p-4">
@@ -1213,7 +1213,7 @@ export default function ImportLeadsPage() {
                       {!row.isValid ? (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600">Missing mobile</span>
                       ) : row.isActiveLead ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700">Active Lead — will skip</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">Active Lead — will skip</span>
                       ) : row.isDuplicate ? (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Duplicate — will skip</span>
                       ) : (
@@ -1229,7 +1229,7 @@ export default function ImportLeadsPage() {
           {confirmZeroEligible ? (
             <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-3">
               <p className="text-sm text-amber-800 font-medium">
-                Abhi koi employee active nahi hai. Import karne par saari {validCount} leads UNASSIGNED reh jayengi — baad mein "Retry Distribution" (Import History mein) karni hogi. Continue karna hai?
+                No employee is active right now. If you import, all {validCount} leads will stay UNASSIGNED, and you will need to use "Retry Distribution" (in Import History) later. Continue?
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -1313,9 +1313,9 @@ export default function ImportLeadsPage() {
               <p className="text-2xl font-bold text-amber-700 mt-1">{result.duplicateCount}</p>
             </div>
             {leadType === "DATA" && typeof result.activeLeadSkippedCount === "number" && (
-              <div className="rounded-xl bg-violet-50 p-4">
-                <p className="text-[10px] uppercase tracking-wide text-violet-600 font-bold">Already an active Lead — skipped</p>
-                <p className="text-2xl font-bold text-violet-700 mt-1">{result.activeLeadSkippedCount}</p>
+              <div className="rounded-xl bg-amber-50 p-4">
+                <p className="text-[10px] uppercase tracking-wide text-amber-700 font-bold">Already an active Lead — skipped</p>
+                <p className="text-2xl font-bold text-amber-800 mt-1">{result.activeLeadSkippedCount}</p>
               </div>
             )}
           </div>

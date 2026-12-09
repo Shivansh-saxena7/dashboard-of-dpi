@@ -970,7 +970,7 @@ export default function PayrollSalaryPage() {
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <p className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-            <ClipboardCheck size={15} className="text-indigo-600" /> Compute Completion — {monthLabel(completionMonth)}
+            <ClipboardCheck size={15} className="text-blue-600" /> Compute Completion — {monthLabel(completionMonth)}
           </p>
           <DateInput value={completionMonth} onChange={setCompletionMonth} mode="month" />
         </div>
@@ -989,7 +989,7 @@ export default function PayrollSalaryPage() {
           <button
             onClick={handleComputeAll}
             disabled={computingAll}
-            className="h-9 px-3.5 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-indigo-700 transition"
+            className="h-9 px-3.5 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
           >
             {computingAll
               ? `Computing${computeAllProgress ? ` ${computeAllProgress.done}/${computeAllProgress.total}` : "..."}`
@@ -1052,14 +1052,14 @@ export default function PayrollSalaryPage() {
           <button
             onClick={handleBulkGenerate}
             disabled={bulkGenerating}
-            className="h-10 px-4 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-indigo-700 transition"
+            className="h-10 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
           >
             {bulkGenerating ? "Generating..." : "Generate Bulk PDF"}
           </button>
         </div>
 
         <div>
-          <button onClick={toggleSelectAllBulk} className="text-xs font-bold text-indigo-600 hover:underline">
+          <button onClick={toggleSelectAllBulk} className="text-xs font-bold text-blue-600 hover:underline">
             {bulkEmployeeIds.size === employees.length ? "Deselect all" : "Select all"}
           </button>
           <div className="mt-2 max-h-48 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-1.5 border border-slate-100 rounded-xl p-2">
@@ -1070,7 +1070,7 @@ export default function PayrollSalaryPage() {
                   checked={bulkEmployeeIds.has(e.id)}
                   onChange={() => toggleBulkEmployee(e.id)}
                   style={{ appearance: "auto" }}
-                  className="h-4 w-4 shrink-0 accent-indigo-600 cursor-pointer"
+                  className="h-4 w-4 shrink-0 accent-blue-600 cursor-pointer"
                 />
                 {e.name}
               </label>
@@ -1223,7 +1223,7 @@ export default function PayrollSalaryPage() {
               <button
                 onClick={handleComputeAdjustments}
                 disabled={computingAdjustments}
-                className="h-9 px-4 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-indigo-700 transition"
+                className="h-9 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-blue-700 transition"
               >
                 {computingAdjustments ? "Computing..." : `Compute for ${monthLabel(slipMonth)}`}
               </button>

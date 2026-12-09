@@ -105,7 +105,7 @@ uniqueData.forEach((post: any) => {
             {/* PROGRESS BAR */}
             <div className="w-full h-2 bg-gray-200 rounded-full">
               <div
-                className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
+                className="h-full bg-gradient-to-r from-blue-500 to-blue-500 rounded-full transition-all duration-500"
                 style={{ width: `${item.percent}%` }}
               />
             </div>

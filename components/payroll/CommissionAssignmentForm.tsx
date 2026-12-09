@@ -97,7 +97,7 @@ export default function CommissionAssignmentForm({ employeeId, onAssigned }: { e
     <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-sm font-bold text-slate-800">Commission Plan Assignment</p>
-        <p className="text-sm font-bold text-violet-600">Current: {currentCommissionAssignment?.plan?.name || "None"}</p>
+        <p className="text-sm font-bold text-amber-700">Current: {currentCommissionAssignment?.plan?.name || "None"}</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -106,7 +106,7 @@ export default function CommissionAssignmentForm({ employeeId, onAssigned }: { e
           <select
             value={assignPlanId}
             onChange={(e) => setAssignPlanId(e.target.value)}
-            className="mt-1 h-9 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-violet-100 focus:border-violet-300"
+            className="mt-1 h-9 w-56 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-amber-100 focus:border-amber-300"
           >
             <option value="">— Unassign —</option>
             {commissionPlans.map((p) => (
@@ -123,7 +123,7 @@ export default function CommissionAssignmentForm({ employeeId, onAssigned }: { e
         <button
           onClick={handleAssignCommissionPlan}
           disabled={assigningPlan}
-          className="h-9 px-4 rounded-xl bg-violet-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-violet-700 transition"
+          className="h-9 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-700 transition"
         >
           {assigningPlan ? "Saving..." : "Assign"}
         </button>

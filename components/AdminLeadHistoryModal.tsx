@@ -472,16 +472,16 @@ function LegacyLeadHistoryModal({ leadId, leadName, leadType, leadStatus, leadBo
                     </>
                   ) : item.kind === "SITE_VISIT" ? (
                     <>
-                      <div className="absolute left-0 top-0.5 h-5 w-5 rounded-full flex items-center justify-center bg-gradient-to-br from-purple-500 to-violet-600">
+                      <div className="absolute left-0 top-0.5 h-5 w-5 rounded-full flex items-center justify-center bg-gradient-to-br from-amber-500 to-amber-600">
                         <MapPin size={11} className="text-white" />
                       </div>
 
-                      <div className="rounded-xl bg-purple-50 border border-purple-100 p-3">
-                        <p className="text-sm font-bold text-purple-800">
+                      <div className="rounded-xl bg-amber-50 border border-amber-100 p-3">
+                        <p className="text-sm font-bold text-amber-900">
                           {item.data.event_type === "BOOKED" ? "Booked" : item.data.event_type === "REVISIT" ? "Revisit" : "Site Visit"}
                           {item.data.denied_at ? " — Denied" : item.data.verified_at ? " — Verified" : ""}
                         </p>
-                        <p className="text-[11px] text-purple-700/80 mt-1">
+                        <p className="text-[11px] text-amber-800/80 mt-1">
                           {item.data.employees?.name || "Unknown"} ·{" "}
                           {new Date(item.data.created_at).toLocaleString([], {
                             month: "short",
@@ -491,22 +491,22 @@ function LegacyLeadHistoryModal({ leadId, leadName, leadType, leadStatus, leadBo
                           })}
                         </p>
                         {item.data.deny_reason && (
-                          <p className="text-xs text-purple-700/90 mt-1">Reason: {item.data.deny_reason}</p>
+                          <p className="text-xs text-amber-800/90 mt-1">Reason: {item.data.deny_reason}</p>
                         )}
                       </div>
                     </>
                   ) : item.kind === "SNOOZE" ? (
                     <>
-                      <div className="absolute left-0 top-0.5 h-5 w-5 rounded-full flex items-center justify-center bg-gradient-to-br from-indigo-500 to-indigo-600">
+                      <div className="absolute left-0 top-0.5 h-5 w-5 rounded-full flex items-center justify-center bg-gradient-to-br from-blue-500 to-blue-600">
                         <Moon size={11} className="text-white" />
                       </div>
 
-                      <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-3">
-                        <p className="text-sm font-bold text-indigo-800">
+                      <div className="rounded-xl bg-blue-50 border border-blue-100 p-3">
+                        <p className="text-sm font-bold text-blue-800">
                           Snoozed {item.data.duration_months} month{item.data.duration_months === 1 ? "" : "s"}
                           {item.data.cancelled_at ? " — Cancelled" : ""}
                         </p>
-                        <p className="text-[11px] text-indigo-700/80 mt-1">
+                        <p className="text-[11px] text-blue-700/80 mt-1">
                           {item.data.employees?.name || "Unknown"} ·{" "}
                           {new Date(item.data.snoozed_at).toLocaleString([], {
                             month: "short",
@@ -516,7 +516,7 @@ function LegacyLeadHistoryModal({ leadId, leadName, leadType, leadStatus, leadBo
                           })}
                         </p>
                         {item.data.reason && (
-                          <p className="text-xs text-indigo-700/90 mt-1">Reason: {item.data.reason}</p>
+                          <p className="text-xs text-blue-700/90 mt-1">Reason: {item.data.reason}</p>
                         )}
                       </div>
                     </>

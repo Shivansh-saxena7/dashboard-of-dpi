@@ -33,7 +33,7 @@ const STATUS_META: Record<string, { label: string; badge: string; dot: string }>
   SELECTED: { label: "Selected", badge: "bg-emerald-100 text-emerald-700", dot: "bg-emerald-500" },
   ON_HOLD: { label: "On Hold", badge: "bg-orange-100 text-orange-700", dot: "bg-orange-500" },
   OFFER_SENT: { label: "Offer Letter Generated", badge: "bg-sky-100 text-sky-700", dot: "bg-sky-500" },
-  APPOINTMENT_PENDING: { label: "Appointment Letter Generated", badge: "bg-violet-100 text-violet-700", dot: "bg-violet-500" },
+  APPOINTMENT_PENDING: { label: "Appointment Letter Generated", badge: "bg-amber-100 text-amber-800", dot: "bg-slate-900" },
   CONVERTED: { label: "Converted", badge: "bg-blue-100 text-blue-700", dot: "bg-blue-500" },
   REJECTED: { label: "Rejected", badge: "bg-red-100 text-red-600", dot: "bg-red-500" }
 };
@@ -1273,7 +1273,7 @@ export default function HrCandidatesPage() {
                     {/* Documents */}
                     <div>
                       <div className="flex items-center gap-2 mb-3">
-                        <div className="h-6 w-6 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <div className="h-6 w-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                           <FileText size={12} />
                         </div>
                         <p className="text-[11px] uppercase tracking-[0.15em] text-slate-500 font-bold">Documents</p>
@@ -1285,7 +1285,7 @@ export default function HrCandidatesPage() {
                           {candidateDocuments.map((d) => (
                             <div key={d.id} className="flex items-center justify-between gap-2 flex-wrap px-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-slate-100/70 transition-colors">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${d.is_generated ? "bg-indigo-100 text-indigo-600" : "bg-slate-200 text-slate-500"}`}>
+                                <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${d.is_generated ? "bg-blue-100 text-blue-600" : "bg-slate-200 text-slate-500"}`}>
                                   {d.is_generated ? <FileText size={14} /> : <FileUp size={14} />}
                                 </div>
                                 <div className="min-w-0">
@@ -1304,7 +1304,7 @@ export default function HrCandidatesPage() {
                                     onClick={() => handleSendEmail(d)}
                                     disabled={!candidate.email || sendingEmailFor === d.id}
                                     title={!candidate.email ? "Add a candidate email first" : undefined}
-                                    className="h-7 px-2.5 rounded-lg bg-violet-50 text-violet-700 text-xs font-bold flex items-center gap-1 disabled:opacity-40"
+                                    className="h-7 px-2.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold flex items-center gap-1 disabled:opacity-40"
                                   >
                                     <Send size={11} /> {sendingEmailFor === d.id ? "Sending…" : d.emailed_at ? "Resend Email" : "Send Email"}
                                   </button>
@@ -1343,7 +1343,7 @@ export default function HrCandidatesPage() {
                                 onClick={() => setGenerateOpenFor({ candidateId: candidate.id, documentType: "APPOINTMENT_LETTER" })}
                                 className={
                                   primaryAction === "appointment"
-                                    ? `${PRIMARY_BUTTON_CLASS} bg-gradient-to-r from-violet-600 to-purple-500`
+                                    ? `${PRIMARY_BUTTON_CLASS} bg-gradient-to-r from-amber-600 to-amber-500`
                                     : SECONDARY_BUTTON_CLASS
                                 }
                               >
@@ -1433,8 +1433,8 @@ export default function HrCandidatesPage() {
                             )}
 
                             {requestOpenFor === candidate.id ? (
-                              <div className="space-y-2 p-3.5 rounded-xl bg-violet-50/50 border border-violet-100">
-                                <p className="text-[10px] font-bold text-violet-700 uppercase tracking-wide">Request Employee Account</p>
+                              <div className="space-y-2 p-3.5 rounded-xl bg-amber-50/50 border border-amber-100">
+                                <p className="text-[10px] font-bold text-amber-800 uppercase tracking-wide">Request Employee Account</p>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                   <input value={requestEmail} onChange={(e) => setRequestEmail(e.target.value)} placeholder="Login email" className="h-9 rounded-lg bg-white border border-slate-200 px-2 text-xs outline-none sm:col-span-2" />
                                   <select value={requestRole} onChange={(e) => setRequestRole(e.target.value)} className="h-9 rounded-lg bg-white border border-slate-200 px-2 text-xs outline-none">
@@ -1450,7 +1450,7 @@ export default function HrCandidatesPage() {
                                 </div>
                                 <p className="text-[10px] text-slate-400">No password here — Super Admin sets the temporary password when they approve.</p>
                                 <div className="flex items-center gap-2">
-                                  <button onClick={() => handleRequestApproval(candidate)} disabled={requesting} className="h-8 px-3 rounded-lg bg-violet-600 text-white text-xs font-bold disabled:opacity-50">
+                                  <button onClick={() => handleRequestApproval(candidate)} disabled={requesting} className="h-8 px-3 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50">
                                     {requesting ? "Submitting..." : "Submit for Approval"}
                                   </button>
                                   <button onClick={() => setRequestOpenFor(null)} className="h-8 px-2 text-xs text-slate-400">Cancel</button>
@@ -1462,7 +1462,7 @@ export default function HrCandidatesPage() {
                                   setRequestOpenFor(candidate.id);
                                   setRequestEmail(candidate.email || "");
                                 }}
-                                className="h-10 px-4 rounded-xl font-bold text-white bg-gradient-to-r from-violet-600 to-purple-500 text-xs flex items-center gap-2 shadow-sm hover:opacity-90 transition"
+                                className="h-10 px-4 rounded-xl font-bold text-white bg-gradient-to-r from-amber-600 to-amber-500 text-xs flex items-center gap-2 shadow-sm hover:opacity-90 transition"
                               >
                                 <UserCheck size={14} /> Request Employee Account
                               </button>

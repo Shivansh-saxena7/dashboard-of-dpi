@@ -1033,7 +1033,7 @@ export default function HrDocumentsPage() {
           {visibleDocuments.map((doc) => (
             <div key={doc.id} className="rounded-2xl bg-white border border-slate-100 shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:shadow-[0_6px_20px_rgba(15,23,42,0.08)] transition-shadow p-4 flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-start gap-3 min-w-0">
-                <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${doc.is_generated ? "bg-indigo-100 text-indigo-600" : "bg-slate-200 text-slate-500"}`}>
+                <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${doc.is_generated ? "bg-blue-100 text-blue-600" : "bg-slate-200 text-slate-500"}`}>
                   {doc.is_generated ? <FileText size={15} /> : <FileUp size={15} />}
                 </div>
                 <div className="min-w-0">
@@ -1043,10 +1043,10 @@ export default function HrDocumentsPage() {
                       {DOCUMENT_TYPE_LABELS[doc.document_type] || doc.document_type}
                     </span>
                     {doc.is_generated && (
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">Generated</span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">Generated</span>
                     )}
                     {doc.candidate && (
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-violet-50 text-violet-600">Candidate</span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Candidate</span>
                     )}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">

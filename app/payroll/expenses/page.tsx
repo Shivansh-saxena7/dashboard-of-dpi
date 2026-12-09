@@ -402,7 +402,7 @@ export default function PayrollExpensesPage() {
                           : exp.status === "APPROVED"
                             ? "bg-emerald-50 text-emerald-700"
                             : exp.status === "PAID"
-                              ? "bg-indigo-50 text-indigo-700"
+                              ? "bg-blue-50 text-blue-700"
                               : "bg-red-50 text-red-700"
                       }`}
                     >
@@ -419,7 +419,7 @@ export default function PayrollExpensesPage() {
                     <p className="text-xs text-red-600 mt-0.5">Reason: {exp.rejection_reason}</p>
                   )}
                   {exp.status === "PAID" && (
-                    <p className="text-xs text-indigo-600 mt-0.5">
+                    <p className="text-xs text-blue-600 mt-0.5">
                       Paid via {exp.payment_method}
                       {exp.payment_reference ? ` (${exp.payment_reference})` : ""} on{" "}
                       {exp.paid_date && new Date(exp.paid_date).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}
@@ -467,7 +467,7 @@ export default function PayrollExpensesPage() {
                   {exp.status === "APPROVED" && exp.expense_source === "EMPLOYEE_SUBMITTED" && (
                     <button
                       onClick={() => setPayingId(payingId === exp.id ? null : exp.id)}
-                      className="text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                      className="text-xs font-bold px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 hover:bg-blue-100"
                     >
                       Mark Paid
                     </button>
@@ -519,7 +519,7 @@ export default function PayrollExpensesPage() {
                   />
                   <button
                     onClick={() => handleMarkPaid(exp.id)}
-                    className="h-9 px-3 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700"
+                    className="h-9 px-3 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700"
                   >
                     Confirm Paid
                   </button>

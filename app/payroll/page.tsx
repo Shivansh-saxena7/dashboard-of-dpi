@@ -17,7 +17,7 @@ interface Stats {
 
 const QUICK_LINKS = [
   { name: "Salary", href: "/payroll/salary", icon: IndianRupee, color: "text-emerald-600 bg-emerald-50", description: "Compute, generate & issue slips" },
-  { name: "Attendance Upload", href: "/payroll/attendance-upload", icon: Upload, color: "text-indigo-600 bg-indigo-50", description: "Bulk-upload a month's attendance from the register" },
+  { name: "Attendance Upload", href: "/payroll/attendance-upload", icon: Upload, color: "text-blue-600 bg-blue-50", description: "Bulk-upload a month's attendance from the register" },
   { name: "Expenses", href: "/payroll/expenses", icon: Receipt, color: "text-amber-600 bg-amber-50", description: "Review & approve employee expenses" }
 ];
 
@@ -88,7 +88,7 @@ export default function PayrollHomePage() {
           icon={ClipboardCheck}
           label={`Computed — ${monthLabel}`}
           value={stats ? `${stats.computedThisMonth}/${stats.activeEmployees}` : undefined}
-          color="text-violet-600 bg-violet-50"
+          color="text-amber-700 bg-amber-50"
           href="/payroll/salary"
         />
         <StatCard

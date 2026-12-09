@@ -163,13 +163,13 @@ export default function ExpenseDetailModal({ expenseId, onClose }: ExpenseDetail
               {/* Paid */}
               {detail.status === "PAID" && (
                 <div className="relative pl-8">
-                  <div className="absolute left-0 top-0.5 h-5 w-5 rounded-full flex items-center justify-center bg-gradient-to-br from-indigo-500 to-indigo-600">
+                  <div className="absolute left-0 top-0.5 h-5 w-5 rounded-full flex items-center justify-center bg-gradient-to-br from-blue-500 to-blue-600">
                     <Wallet size={11} className="text-white" />
                   </div>
-                  <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-3">
-                    <p className="text-sm font-bold text-indigo-800">Paid by {detail.paid_by_name || "Unknown"}</p>
-                    <p className="text-[11px] text-indigo-700/80 mt-1">{fmt(detail.paid_date, false)}</p>
-                    <p className="text-xs text-indigo-700 mt-2">
+                  <div className="rounded-xl bg-blue-50 border border-blue-100 p-3">
+                    <p className="text-sm font-bold text-blue-800">Paid by {detail.paid_by_name || "Unknown"}</p>
+                    <p className="text-[11px] text-blue-700/80 mt-1">{fmt(detail.paid_date, false)}</p>
+                    <p className="text-xs text-blue-700 mt-2">
                       Via <span className="font-semibold">{PAYMENT_METHOD_LABEL[detail.payment_method || ""] || detail.payment_method}</span>
                       {detail.payment_reference && (
                         <>
