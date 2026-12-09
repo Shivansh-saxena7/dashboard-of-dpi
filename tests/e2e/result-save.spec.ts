@@ -111,8 +111,8 @@ test("Leads: note only after a call with no result -> saved, then a gentle 'need
   await page.getByTestId("result-nudge").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `C:/work/reports/fix_new_whatsapp/lead-detail-nudge-${info.project.name}.png` });
   await saveNotConnected(page);
+  await expect.poll(() => savesFor("lead-41")).toBe(2);
   await expect(page.getByTestId("result-nudge")).toHaveCount(0);
-  expect(savesFor("lead-41")).toBe(2);
 });
 
 test("Leads: note only with no pending call -> no nudge", async ({ page }) => {
