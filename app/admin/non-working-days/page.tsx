@@ -211,7 +211,7 @@ export default function NonWorkingDaysPage() {
   }
 
   const effectiveKind = editing ? editing.kind : kind;
-  const inputClass = "w-full h-10 rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm outline-none focus:ring-2 focus:ring-cyan-200";
+  const inputClass = "w-full h-11 rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm outline-none focus:ring-2 focus:ring-cyan-200";
 
   return (
     <div className="max-w-4xl space-y-5">

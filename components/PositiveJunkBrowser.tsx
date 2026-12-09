@@ -212,7 +212,7 @@ export default function PositiveJunkBrowser({ data, onReload }: { data: Positive
   );
 }
 
-const inputCls = "w-full h-10 rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm outline-none focus:ring-2 focus:ring-amber-200";
+const inputCls = "w-full h-11 rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm outline-none focus:ring-2 focus:ring-amber-200";
 
 function ageText(r: PositiveJunkRow, now: number): string {
   const d = daysAgo(r.last_activity_at, now);

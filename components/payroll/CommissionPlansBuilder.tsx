@@ -182,7 +182,7 @@ export default function CommissionPlansBuilder({ onCreated }: { onCreated?: () =
         </div>
 
         <div className="flex items-center gap-3">
-          <button onClick={addPlanTierRow} className="text-xs font-bold text-amber-700 hover:underline">
+          <button onClick={addPlanTierRow} className="min-h-11 px-1 text-xs font-bold text-amber-700 hover:underline">
             + Add Tier
           </button>
           <button

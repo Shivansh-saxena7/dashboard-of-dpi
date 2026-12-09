@@ -198,7 +198,7 @@ export default function PayrollConditionRulesBuilder({ onCreated }: { onCreated?
         </div>
 
         <div className="flex items-center gap-3">
-          <button onClick={addRuleTierRow} className="text-xs font-bold text-rose-600 hover:underline">
+          <button onClick={addRuleTierRow} className="min-h-11 px-1 text-xs font-bold text-rose-600 hover:underline">
             + Add Tier
           </button>
           <button
