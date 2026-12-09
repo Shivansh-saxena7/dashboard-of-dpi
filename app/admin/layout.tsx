@@ -192,11 +192,11 @@ return(
 
 {/* Sidebar — same shell as app/hr/layout.tsx (UI/UX Phase 6) */}
 <div
-  className={`fixed top-0 left-0 z-50 h-screen w-[230px] bg-white border-r border-slate-200 shadow-xl flex flex-col transition-transform duration-300 ${
+  className={`fixed top-0 left-0 z-50 h-screen w-[230px] bg-gradient-to-b from-[#FBF9F4] to-white border-r border-[#e6d9bb] shadow-xl flex flex-col transition-transform duration-300 ${
     menuOpen ? "translate-x-0" : "-translate-x-full"
   } lg:translate-x-0`}
 >
-  <div className="p-5 flex items-center justify-between gap-3">
+  <div className="p-5 flex items-center justify-between gap-3 bg-gradient-to-br from-[#F3ECDA] to-[#FBF9F4] border-b border-[#e6d9bb]">
     <div className="flex items-center gap-3 min-w-0">
       <div className="relative w-12 h-12 rounded-2xl bg-white shadow-lg overflow-hidden shrink-0">
         <Image src="/dpilogo.png" alt="logo" fill className="object-contain scale-150" />
@@ -214,7 +214,7 @@ return(
   <nav className="flex-1 overflow-y-auto px-3 pb-3">
     {menuSections.map((section)=>(
       <div key={section.title} className="mb-3">
-        <p className="px-3 pt-2 pb-1 text-[10px] font-bold tracking-[0.15em] text-slate-400 uppercase">{section.title}</p>
+        <p className="px-3 pt-2 pb-1 text-[10px] font-bold tracking-[0.15em] text-[#9c7a1f]/80 uppercase">{section.title}</p>
         <div className="space-y-0.5">
           {section.items.filter((item)=>!("flag" in item) || reportOn).map((item)=>(
             <SidebarNavLink
@@ -233,7 +233,7 @@ return(
     ))}
   </nav>
 
-  <div className="p-3 border-t border-slate-100">
+  <div className="p-3 border-t border-[#e6d9bb]">
     <button
       onClick={handleLogout}
       className="w-full flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-semibold bg-red-50 text-red-600 hover:bg-red-100 transition"
@@ -260,7 +260,7 @@ return(
     </div>
     <div className="flex items-center gap-2 shrink-0">
     <AdminAnomalyAlerts />
-    <div className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 flex items-center justify-center text-white font-bold shadow-lg">
+    <div className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-[#D4AF37] to-[#9c7a1f] flex items-center justify-center text-white font-bold shadow-lg">
       {adminName.charAt(0)}
     </div>
     </div>

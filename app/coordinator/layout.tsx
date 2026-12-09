@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Menu, X, Bell } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import SidebarNavLink from "@/components/SidebarNavLink";
 import SessionGuard from "@/components/SessionGuard";
 import Footer from "@/components/Footer";
 import NotificationModal from "@/components/NotificationModal";
@@ -36,6 +36,7 @@ export default function CoordinatorLayout({
   const [notifications, setNotifications] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     loadCoordinator();
@@ -183,11 +184,11 @@ export default function CoordinatorLayout({
         )}
 
         <div
-          className={`fixed top-0 left-0 z-50 h-screen w-[230px] bg-white border-r border-slate-200 transition-all duration-300 shadow-xl flex flex-col ${
+          className={`fixed top-0 left-0 z-50 h-screen w-[230px] bg-gradient-to-b from-[#FBF9F4] to-white border-r border-[#e6d9bb] transition-all duration-300 shadow-xl flex flex-col ${
             menuOpen ? "translate-x-0" : "-translate-x-full"
           } lg:translate-x-0`}
         >
-          <div className="p-3 lg:p-5">
+          <div className="p-3 lg:p-5 bg-gradient-to-br from-[#F3ECDA] to-[#FBF9F4] border-b border-[#e6d9bb]">
             <div className="flex items-center gap-4">
               <div className="relative w-16 h-16 rounded-2xl bg-white shadow-lg overflow-hidden">
                 <Image src="/dpilogo.png" alt="logo" fill className="object-contain scale-150" />
@@ -199,23 +200,22 @@ export default function CoordinatorLayout({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 space-y-2">
+          <div className="flex-1 overflow-y-auto px-3 pt-3 space-y-1">
             {menu.map((item) => (
-              <Link
+              <SidebarNavLink
                 key={item.href}
                 href={item.href}
-                onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-4 px-4 py-4 rounded-2xl hover:bg-gradient-to-r hover:from-cyan-500 hover:to-blue-600 hover:text-white transition-all font-medium text-slate-700"
-              >
-                <span>{item.icon}</span>
-                {item.name}
-              </Link>
+                icon={item.icon}
+                name={item.name}
+                active={pathname === item.href}
+                onNavigate={() => setMenuOpen(false)}
+              />
             ))}
 
-            <div className="p-4 border-t border-slate-200">
+            <div className="p-4 border-t border-[#e6d9bb]">
               <button
                 onClick={handleLogout}
-                className="w-full rounded-xl bg-red-500 text-white py-3 font-medium hover:bg-red-600 transition"
+                className="w-full flex items-center justify-center h-11 rounded-xl text-sm font-semibold bg-red-50 text-red-600 hover:bg-red-100 transition"
               >
                 Logout
               </button>
@@ -256,7 +256,7 @@ export default function CoordinatorLayout({
                 )}
               </button>
 
-              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 flex items-center justify-center text-white font-bold shadow-lg">
+              <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#D4AF37] to-[#9c7a1f] flex items-center justify-center text-white font-bold shadow-lg">
                 {name.charAt(0)}
               </div>
             </div>

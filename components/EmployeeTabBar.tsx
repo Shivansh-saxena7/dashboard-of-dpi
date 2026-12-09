@@ -169,10 +169,10 @@ export default function EmployeeTabBar({ role, department }: EmployeeTabBarProps
                   <motion.div
                     layoutId="employeeTabActivePill"
                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 shadow-[0_4px_12px_rgba(217,119,6,0.35)]"
+                    className="absolute inset-0 rounded-xl bg-[#D4AF37]/15 ring-1 ring-[#e6d9bb] after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-[#D4AF37]"
                   />
                 )}
-                <Icon size={15} className={`relative z-10 shrink-0 ${active ? "text-slate-900" : "text-slate-500"}`} />
+                <Icon size={15} strokeWidth={1.75} className={`relative z-10 shrink-0 ${active ? "text-[#9c7a1f]" : "text-slate-500"}`} />
                 <span className={`relative z-10 text-xs sm:text-sm font-bold ${active ? "text-slate-900" : "text-slate-500"}`}>
                   {tab.label}
                 </span>

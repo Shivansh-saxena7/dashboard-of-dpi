@@ -438,7 +438,7 @@ useEffect(() => {
   return (
     <>
       {/* HEADER */}
-      <div className="w-full sticky top-0 z-50 backdrop-blur-xl bg-gradient-to-r from-white/70 via-blue-100/60 to-white/70 border-b border-white/30 shadow-lg">
+      <div className="w-full sticky top-0 z-50 backdrop-blur-xl bg-gradient-to-r from-[#FBF9F4]/90 via-[#F3ECDA]/80 to-[#FBF9F4]/90 border-b border-[#e6d9bb] shadow-lg">
         {/* Working-calendar Step 8: only renders while timers are paused (switch ON). */}
         <TimersPausedBanner />
         <div className="w-full px-3 lg:px-5 h-16 flex justify-between items-center">
@@ -452,7 +452,7 @@ useEffect(() => {
   />
 
   <div className="min-w-0">
-    <h1 className="relative inline-block text-[11px] sm:text-[15px] font-black tracking-[-0.01em] sm:tracking-[-0.02em] text-slate-700 transition-all duration-500 group-hover:text-cyan-600 leading-tight">
+    <h1 className="relative inline-block text-[11px] sm:text-[15px] font-black tracking-[-0.01em] sm:tracking-[-0.02em] text-slate-700 transition-all duration-500 group-hover:text-[#9c7a1f] leading-tight">
       DIVYA PADMA INFOSYSTEM LLP
       <span className="absolute left-0 -bottom-1 h-[3px] w-0 rounded-full bg-gradient-to-r from-transparent via-yellow-400 to-transparent transition-all duration-500 group-hover:w-full" />
     </h1>
@@ -487,7 +487,7 @@ useEffect(() => {
 
                 setShowNotifications(!showNotifications);
               }}
-              className="relative p-2 rounded-lg bg-white/70 shadow"
+              className="relative flex h-11 w-11 items-center justify-center rounded-lg bg-white/70 shadow"
             >
               <Bell size={20} />
               {unreadCount > 0 && (
@@ -497,7 +497,7 @@ useEffect(() => {
               )}
             </button>
 
-            <button onClick={() => setOpen(true)} className="p-2 rounded-lg bg-white/70 shadow">
+            <button onClick={() => setOpen(true)} aria-label="Open menu" className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/70 shadow">
               ☰
             </button>
           </div>
@@ -629,13 +629,13 @@ useEffect(() => {
                           <Link
                             href={tab.href}
                             onClick={() => setOpen(false)}
-                            className={`group flex items-center gap-3.5 px-4 py-3 rounded-2xl border transition-shadow duration-300 ${
+                            className={`group relative flex min-h-11 items-center gap-3.5 px-4 py-3 rounded-2xl border transition-shadow duration-300 ${
                               active
-                                ? "bg-gradient-to-r from-yellow-400 to-amber-500 border-transparent shadow-[0_4px_12px_rgba(217,119,6,0.35)]"
+                                ? "bg-[#D4AF37]/15 border-[#e6d9bb] before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-r-full before:bg-[#D4AF37]"
                                 : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:shadow-[0_6px_20px_rgba(15,23,42,0.1)]"
                             }`}
                           >
-                            <Icon size={17} className={active ? "text-slate-900" : "text-slate-500"} />
+                            <Icon size={18} strokeWidth={1.75} className={active ? "text-[#9c7a1f]" : "text-slate-400"} />
                             <span className={`text-[14.5px] font-semibold ${active ? "text-slate-900" : "text-slate-800"}`}>
                               {tab.label}
                             </span>

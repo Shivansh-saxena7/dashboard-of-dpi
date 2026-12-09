@@ -100,11 +100,11 @@ export default function PayrollLayout({ children }: { children: React.ReactNode 
         )}
 
         <div
-          className={`fixed top-0 left-0 z-50 h-screen w-[230px] bg-white border-r border-slate-200 shadow-xl flex flex-col transition-transform duration-300 ${
+          className={`fixed top-0 left-0 z-50 h-screen w-[230px] bg-gradient-to-b from-[#FBF9F4] to-white border-r border-[#e6d9bb] shadow-xl flex flex-col transition-transform duration-300 ${
             menuOpen ? "translate-x-0" : "-translate-x-full"
           } lg:translate-x-0`}
         >
-          <div className="p-5 flex items-center justify-between gap-3">
+          <div className="p-5 flex items-center justify-between gap-3 bg-gradient-to-br from-[#F3ECDA] to-[#FBF9F4] border-b border-[#e6d9bb]">
             <div className="flex items-center gap-3 min-w-0">
               <div className="relative w-12 h-12 rounded-2xl bg-white shadow-lg overflow-hidden shrink-0">
                 <Image src="/dpilogo.png" alt="logo" fill className="object-contain scale-150" />

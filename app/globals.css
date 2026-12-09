@@ -37,3 +37,16 @@ input[type="number"] {
   appearance: none;
   font-size: 16px;
 }
+/* 2026-12-09 (admin UI fix 3): PageHeader is now a light cream/gold header. Content pages still pass in buttons and
+   inputs styled for the old dark banner; remap those here, once, instead of editing every page. */
+.page-header-light .text-white { color: #1e293b; }
+.page-header-light .bg-white\/10,
+.page-header-light .bg-white\/20 { background-color: #ffffff; }
+.page-header-light .hover\:bg-white\/20:hover { background-color: #F3ECDA; }
+.page-header-light .border-white\/20 { border-color: #e6d9bb; }
+.page-header-light .text-white\/60,
+.page-header-light .text-white\/70 { color: #64748b; }
+.page-header-light input::placeholder { color: #94a3b8; }
+.page-header-light button,
+.page-header-light a,
+.page-header-light select { min-height: 44px; }
