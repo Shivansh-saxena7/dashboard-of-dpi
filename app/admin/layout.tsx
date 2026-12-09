@@ -206,7 +206,7 @@ return(
         <p className="text-[10px] font-semibold tracking-[0.15em] text-slate-400 uppercase">Admin Panel</p>
       </div>
     </div>
-    <button onClick={()=>setMenuOpen(false)} aria-label="Close menu" className="lg:hidden shrink-0 h-10 w-10 -mr-2 flex items-center justify-center text-slate-400">
+    <button onClick={()=>setMenuOpen(false)} aria-label="Close menu" className="lg:hidden shrink-0 h-11 w-11 -mr-2 flex items-center justify-center text-slate-400">
       <X size={22} />
     </button>
   </div>
@@ -236,7 +236,7 @@ return(
   <div className="p-3 border-t border-slate-100">
     <button
       onClick={handleLogout}
-      className="w-full flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold bg-red-50 text-red-600 hover:bg-red-100 transition"
+      className="w-full flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-semibold bg-red-50 text-red-600 hover:bg-red-100 transition"
     >
       Log Out
     </button>
@@ -250,7 +250,7 @@ return(
 
   <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200 px-4 lg:px-5 h-[60px] flex items-center justify-between gap-3">
     <div className="flex items-center gap-3 min-w-0">
-      <button onClick={()=>setMenuOpen(true)} aria-label="Open menu" className="lg:hidden h-10 w-10 -ml-2 flex items-center justify-center text-slate-700 shrink-0">
+      <button onClick={()=>setMenuOpen(true)} aria-label="Open menu" className="lg:hidden h-11 w-11 -ml-2 flex items-center justify-center text-slate-700 shrink-0">
         <Menu size={24}/>
       </button>
       <div className="min-w-0">

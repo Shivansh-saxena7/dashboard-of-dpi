@@ -123,7 +123,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
                 <p className="text-[10px] font-semibold tracking-[0.15em] text-slate-400 uppercase">HR Portal</p>
               </div>
             </div>
-            <button onClick={() => setMenuOpen(false)} className="lg:hidden shrink-0 text-slate-400">
+            <button onClick={() => setMenuOpen(false)} aria-label="Close menu" className="lg:hidden shrink-0 h-11 w-11 -mr-2 flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100">
               <X size={22} />
             </button>
           </div>
@@ -144,7 +144,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
           <div className="p-3">
             <button
               onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold bg-red-50 text-red-600 hover:bg-red-100 transition"
+              className="w-full flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-semibold bg-red-50 text-red-600 hover:bg-red-100 transition"
             >
               Log Out
             </button>
@@ -159,7 +159,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
             contains overflow for itself, not for this ancestor. */}
         <div className="flex-1 lg:ml-[230px] w-full min-w-0 flex flex-col">
           <div className="lg:hidden sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200 px-5 h-[60px] flex items-center gap-4">
-            <button onClick={() => setMenuOpen(true)}>
+            <button onClick={() => setMenuOpen(true)} aria-label="Open menu" className="h-11 w-11 -ml-2 flex items-center justify-center rounded-xl">
               <Menu size={26} />
             </button>
             <p className="font-bold text-slate-800">HR Portal</p>

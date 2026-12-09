@@ -232,20 +232,21 @@ export default function CoordinatorLayout({
             content's min-content size) regardless of nesting depth. */}
         <div className="flex-1 lg:ml-[230px] w-full min-w-0 flex flex-col">
           <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200 px-5 h-[60px] flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button onClick={() => setMenuOpen(true)} className="lg:hidden">
+            <div className="flex min-w-0 items-center gap-3">
+              <button onClick={() => setMenuOpen(true)} aria-label="Open menu" className="lg:hidden h-11 w-11 -ml-2 shrink-0 flex items-center justify-center rounded-xl">
                 <Menu size={30} />
               </button>
-              <div>
-                <h1 className="font-bold text-xl lg:text-xl text-slate-800">Coordinator Dashboard</h1>
-                <p className="text-slate-500 text-xs">Welcome back, {name}</p>
+              <div className="min-w-0">
+                {/* 2026-12-09: one line on phones (it wrapped to 2 lines and was cut by the 60px bar) */}
+                <h1 className="truncate font-bold text-lg leading-tight lg:text-xl text-slate-800">Coordinator Dashboard</h1>
+                <p className="truncate text-slate-500 text-xs">Welcome back, {name}</p>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
               <button
                 onClick={handleBellClick}
-                className="relative p-2 rounded-lg bg-white border border-slate-200 shadow-sm hover:bg-slate-50 transition"
+                className="relative flex h-11 w-11 items-center justify-center rounded-lg bg-white border border-slate-200 shadow-sm hover:bg-slate-50 transition"
               >
                 <Bell size={18} className="text-slate-600" />
                 {unreadCount > 0 && (

@@ -157,7 +157,8 @@ check("CSV button exports exactly the screen table", read("components/PerfReport
 const layout = read("app/admin/layout.tsx");
 check("menu: Performance Report item, flag-gated", layout.includes('{ name:"Performance Report", href:"/admin/performance-report", icon:"📋", flag:"admin_report_mode" }') && layout.includes('.filter((item)=>!("flag" in item) || reportOn)'));
 check("menu: flag read only after the admin check", layout.indexOf("setAccessChecked(true);") < layout.indexOf('admin_report_mode === "on"'));
-check("menu: the new item is 44px tall, others unchanged", layout.includes('tall={"flag" in item}') && read("components/SidebarNavLink.tsx").includes('${tall ? "min-h-11 " : ""}'));
+// 2026-12-09 (admin UI fix 1, user-approved): every menu item is now at least 44px tall, not only the new one.
+check("menu: every item is at least 44px tall", read("components/SidebarNavLink.tsx").includes('className={`flex min-h-11 items-center'));
 
 // 3) SQL safety pieces.
 const sql = read("supabase/sql/2026-11-20_perf_report.sql");
