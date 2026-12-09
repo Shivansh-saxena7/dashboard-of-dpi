@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ADMIN_NEW_LABEL, applyAdminNewFilter } from "@/lib/adminNewFilter";
 import { motion } from "framer-motion";
 import { Search, ChevronDown, Target, FileSpreadsheet, FileText, Upload, Table2 } from "lucide-react";
 import Link from "next/link";
@@ -404,7 +405,9 @@ export default function AdminLeadsPage() {
       q = boardStageFilter === "LEADS" ? q.or("board_stage.eq.LEADS,board_stage.is.null") : q.eq("board_stage", boardStageFilter);
     }
 
-    if (statusFilter) q = q.eq("status", statusFilter);
+    // New = not touched yet in the current assignment (employee rule, lib/adminNewFilter.ts); other statuses as before.
+    if (statusFilter === "NEW") q = applyAdminNewFilter(q);
+    else if (statusFilter) q = q.eq("status", statusFilter);
     if (priorityFilter) q = q.eq("priority", priorityFilter);
     if (originFilter === "RECYCLED") q = q.not("lead_history.recycle_reason", "is", null);
     if (originFilter === "FRESH") q = q.is("lead_history.recycle_reason", null);
@@ -921,7 +924,7 @@ export default function AdminLeadsPage() {
     if (statusFilter) {
       otherFilters.push({
         label: "Status",
-        value: LEAD_STATUS_DISPLAY[statusFilter as keyof typeof LEAD_STATUS_DISPLAY]?.label || statusFilter
+        value: statusFilter === "NEW" ? ADMIN_NEW_LABEL : LEAD_STATUS_DISPLAY[statusFilter as keyof typeof LEAD_STATUS_DISPLAY]?.label || statusFilter
       });
     }
 
@@ -1121,10 +1124,17 @@ export default function AdminLeadsPage() {
             ))}
           </FilterSelect>
 
-          <FilterSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <FilterSelect
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              // New opens on Leads only (Data is counted apart); Type can still be changed to Data or All.
+              if (e.target.value === "NEW" && !typeFilter) setTypeFilter("LEAD");
+            }}
+          >
             <option value="">All Statuses</option>
             {ALL_STATUSES.map((status) => (
-              <option key={status} value={status}>{LEAD_STATUS_DISPLAY[status as keyof typeof LEAD_STATUS_DISPLAY].label}</option>
+              <option key={status} value={status}>{status === "NEW" ? ADMIN_NEW_LABEL : LEAD_STATUS_DISPLAY[status as keyof typeof LEAD_STATUS_DISPLAY].label}</option>
             ))}
           </FilterSelect>
 

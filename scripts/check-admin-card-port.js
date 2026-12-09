@@ -56,7 +56,9 @@ for (const a of ADMIN_ADDED) {
 }
 admin = admin.replace("lead_history!inner (\n          id, assigned_at,", "lead_history!inner (\n          assigned_at,").replace("            <LeadCardComponent\n", "            <AdminLeadCard\n");
 // 2026-12-09 (admin UI fix 2, user-approved): hash updated for colour classes only (no purple); logic, text and layout untouched.
-eq("admin page = main once the additive lines are taken out (bulk select / Reassign / Junk / confirm / select-all untouched)", sha(admin), "10d9293c126a3f8cafffbe98f8366505632e9534e167675f80c622f05c815d8b");
+// 2026-12-09 (fix/new-and-whatsapp-freshness, user-approved, admin New = untouched rule): Status "New" uses
+// lib/adminNewFilter.ts, New defaults Type to Leads, label "New (not touched yet)".
+eq("admin page = main once the additive lines are taken out (bulk select / Reassign / Junk / confirm / select-all untouched)", sha(admin), "e1363ff14c589ff621841e426bbdad3c8be3dd65e7e65bc6610f703b0dbc6160");
 const COORD_ADDED = [
   'import AdminLeadCardV2 from "@/components/AdminLeadCardV2";\n',
   'import { useAdminCardMode } from "@/lib/adminCardMode";\n',
@@ -126,8 +128,18 @@ const sqlF = "supabase/sql/2026-11-28_admin_card_mode";
 check("admin_card_mode: draft with a rollback", /DRAFT,\s*(--\s*)?NOT\s*(--\s*)?APPLIED/.test(read(`${sqlF}.sql`)) && fs.existsSync(path.join(root, `${sqlF}_rollback.sql`)));
 check("admin_card_mode: default off, three values, pilot ids", read(`${sqlF}.sql`).includes("default 'off'") && read(`${sqlF}.sql`).includes("in ('off', 'admin_pilot', 'on')") && read(`${sqlF}.sql`).includes("admin_card_pilot_ids uuid[]"));
 
+// Admin "New" = not touched yet (2026-12-09): the page uses the shared rule; the rule has every PostgREST-sayable part.
+{
+  const nf = read("lib/adminNewFilter.ts");
+  const pg = read("app/admin/leads/page.tsx");
+  check("admin New: page uses applyAdminNewFilter for NEW, plain status for the rest", pg.includes('if (statusFilter === "NEW") q = applyAdminNewFilter(q);') && pg.includes('else if (statusFilter) q = q.eq("status", statusFilter);'));
+  check("admin New: Leads type by default when New is picked", pg.includes('if (e.target.value === "NEW" && !typeFilter) setTypeFilter("LEAD");'));
+  check("admin New: rule = no call, no tap, no WhatsApp, no result", ["call_count.is.null,call_count.eq.0", '"lead_history.first_call_at", null', '"lead_history.first_whatsapp_at", null', '"lead_history.outcome_at", null', '"lead_history.last_call_click_at", null'].every((x) => nf.includes(x)));
+}
+
 if (problems.length) {
   console.error("check-admin-card-port FAILED:\n  " + problems.join("\n  "));
   process.exit(1);
 }
 console.log("check-admin-card-port: all known answers and guards pass.");
+
