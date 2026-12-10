@@ -4,7 +4,7 @@
 //   calls need a result = isQueueable + isPendingResult, minus calls under 30 minutes old (grace: result being saved)
 //   recycle tomorrow    = recyclingTomorrowCutoffFor (working calendar)
 //   late follow-ups     = missed reminders + isFollowUpOverdue among queueable leads (the Home rule), split by why: reminder overdue (missed yesterday, or
-//                         its latest reminder is past) / no activity for 3+ days (no reminder set)
+//                         its latest reminder is past) / no activity for 3+ days (no reminder set, not NOT_INTERESTED)
 //   follow-up due       = today's reminders that are not late (the Home rule)
 //   new leads           = the Home queue's "NEW" items (untouched, not already in the queue for another reason)
 //   not called again / snooze / visits / data (last 7 days) = the function's own lists
@@ -12,6 +12,7 @@
 // not called again > no activity 3+ days > follow-up due > snooze ends > visits > new leads > data.
 import { isFollowUpOverdue, isPendingResult, isQueueable, queueOrder, recyclingTomorrowCutoffFor, type HomeLead } from "./employeeHome.ts";
 import type { WaKind } from "./whatsappNotify.ts";
+import { skipsInactivityLate } from "./inactivityLate.ts";
 
 export const RESULT_GRACE_MS = 30 * 60 * 1000;
 type SlaRow = [string, string | null, string | null, string | null, number | null, boolean | null, string | null, string | null, string | null, string | null, string | null, number | null, string | null, string | null, string | null];
@@ -61,6 +62,8 @@ export function rawSetsFor(leads: HomeLead[], m: PendingLists, calendar: Calenda
   const overdue = leads.filter((l) => open.has(l.id) && isFollowUpOverdue(l, calendar)).map((l) => l.id);
   const late = new Set([...m.missed.filter((id) => open.has(id)), ...overdue]);
   const remSet = new Set([...m.missed, ...m.reminded]);
+  // No activity = inactivity-only late, never NOT_INTERESTED (lib/inactivityLate.ts); reminder blocks keep every lead.
+  const noLate = new Set(leads.filter(skipsInactivityLate).map((l) => l.id));
   const pendingAll = leads.filter((l) => isQueueable(l, now) && isPendingResult(l));
   const click = (l: HomeLead) => Date.parse(l.lead_history?.[0]?.last_call_click_at ?? "");
   const queue = queueOrder(leads, { calendar, reminders: dueAt, missed: missedAt, now });
@@ -70,7 +73,7 @@ export function rawSetsFor(leads: HomeLead[], m: PendingLists, calendar: Calenda
     recycle_tomorrow: leads.filter((l) => recyclingTomorrowCutoffFor(l, calendar, now) !== null).map((l) => l.id),
     late: Array.from(late),
     reminder_overdue: Array.from(late).filter((id) => remSet.has(id)),
-    no_activity: Array.from(late).filter((id) => !remSet.has(id)),
+    no_activity: Array.from(late).filter((id) => !remSet.has(id) && !noLate.has(id)),
     not_called_again: m.not_called_again,
     followups_due: m.due.map(([id]) => id).filter((id) => open.has(id) && !late.has(id)),
     snooze_today: m.snooze,

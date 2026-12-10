@@ -36,6 +36,7 @@ import { useListQueue } from "@/lib/useListQueue";
 import QueueBar from "./QueueBar";
 import { useTodayReminders } from "@/lib/todayReminders";
 import { extraFilterFromParam, extraFilterLeads, EXTRA_FILTER_LABELS, type ExtraFilter } from "@/lib/leadListFilters";
+import { withoutInactivitySkips } from "@/lib/inactivityLate";
 import { useRemindedLeads } from "@/lib/useRemindedLeads";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { clearNotesCache } from "@/lib/notesCache";
@@ -666,6 +667,8 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
     if (homeFilter) {
       result = homeFilterLeads(result, homeFilter, { calendar: workingCalendar, reminders: todayReminders.byLead, missed: todayReminders.missed });
+      // Same as the Home "Late follow-ups" (lib/inactivityLate.ts): a NOT_INTERESTED lead is never late for inactivity.
+      result = withoutInactivitySkips(result, homeFilter);
     }
 
     if (extraFilter) {

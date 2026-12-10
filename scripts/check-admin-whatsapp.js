@@ -130,6 +130,39 @@ check("live counts: one admin-only call, 8 s timeout, v3 shape only, no polling"
   const m2 = { ...member, not_called_again: ["nca"], due: [], missed: [], reminded: [], snooze: [], new_data: [], sla: sla2 };
   const g2 = pg.pendingGroups(m2, cal, NOW), l2 = listIds(sla2.map(pg.slaLead), "no-activity", { calendar: cal, missed: new Map(), reminded: new Set(), now: NOW });
   check("example: no activity message 2 -> list 2", g2.find((g) => g.kind === "no_activity").count === 2 && JSON.stringify(l2) === JSON.stringify(["o-none", "o-none2"]) && pg.rawSets(m2, cal, NOW).no_activity.length === 4);
+  // NOT_INTERESTED TEST (2026-12-10, owner-approved a1): a NOT_INTERESTED lead is never "no activity" (day 3 or day 6,
+  // cooldown or recycle-ready), in the message, the Home late list or the leads list. Reminder blocks and pending
+  // results keep it; the normal list (no filter / other filters) still shows it.
+  {
+    const il = require(path.join(root, "lib/inactivityLate.ts"));
+    const ni = { status: "NOT_INTERESTED", stage: "LEADS" };
+    const sla3 = [
+      row("ni-d3", { ...ni, act: iso(NOW - 3.5 * D), out: iso(NOW - 3.5 * D), click: iso(NOW - 3.5 * D) }), // day 3, inside the 7-day cooldown
+      row("ni-d6", { ...ni, act: iso(NOW - 6.5 * D), out: iso(NOW - 6.5 * D), click: iso(NOW - 6.5 * D) }), // day 6, recycle-ready
+      row("ni-rem", { ...ni, act: iso(NOW - 6.5 * D), out: iso(NOW - 6.5 * D) }), // its own reminder is past
+      row("ni-miss", { ...ni, act: iso(NOW - 6.5 * D), out: iso(NOW - 6.5 * D) }), // its own reminder missed yesterday
+      row("ni-pend", { ...ni, click: iso(NOW - 2 * 3600e3), out: iso(NOW - 3 * 3600e3) }), // call still needs a result
+      row("cn-d3", { act: iso(NOW - 3.5 * D), out: iso(NOW - 3.5 * D) }) // CONNECTED, day 3: still no activity
+    ];
+    const m3 = { ...member, not_called_again: [], new_data: [], due: [], missed: ["ni-miss"], reminded: ["ni-rem", "ni-miss"], snooze: [], visits: [], sla: sla3 };
+    const leads3 = sla3.map(pg.slaLead), byId = new Map(leads3.map((l) => [l.id, l]));
+    const ctx3 = { calendar: cal, reminders: new Map(), missed: new Map([["ni-miss", NOW]]), now: NOW };
+    const sets3 = pg.exclusiveSets(leads3, m3, cal, NOW).sets;
+    const home3 = hv.homeModel(ehm.queueOrder(leads3, ctx3), ctx3.reminders, ctx3.missed, cal, NOW);
+    const homeOver = home3.late.filter((f) => f.why === "OVERDUE").map((f) => f.item.lead.id).sort();
+    const listNoAct = listIds(leads3, "no-activity", { calendar: cal, missed: ctx3.missed, reminded: new Set(m3.reminded), now: NOW });
+    const listOver = il.withoutInactivitySkips(ehm.homeFilterLeads(leads3, "followup-overdue", ctx3), "followup-overdue").map((l) => l.id).sort();
+    const g3 = pg.pendingGroups(m3, cal, NOW), cnt = (k) => (g3.find((g) => g.kind === k) || { count: 0 }).count;
+    check("not interested: the old inactivity rule did count it on day 3 and day 6 (test is real)", ehm.isFollowUpOverdue(byId.get("ni-d3"), cal) && ehm.isFollowUpOverdue(byId.get("ni-d6"), cal));
+    check("not interested: never in no activity on day 3 or day 6 (message)", JSON.stringify(sets3.no_activity) === JSON.stringify(["cn-d3"]) && cnt("no_activity") === 1);
+    check("not interested: never in the Home late list for inactivity", !home3.late.some((f) => ["ni-d3", "ni-d6", "ni-rem"].includes(f.item.lead.id)) && JSON.stringify(homeOver) === JSON.stringify(["cn-d3"]));
+    check("not interested: never in list ?filter=no-activity / followup-overdue", JSON.stringify(listNoAct) === JSON.stringify(["cn-d3"]) && JSON.stringify(listOver) === JSON.stringify(["cn-d3"]));
+    check("parity: message no activity = list no-activity = list followup-overdue = Home late (inactivity)", cnt("no_activity") === listNoAct.length && listNoAct.length === listOver.length && listOver.length === homeOver.length);
+    check("not interested: its own reminders stay (reminder overdue) and a pending call stays (needs a result)", JSON.stringify(sets3.reminder_overdue.slice().sort()) === JSON.stringify(["ni-miss", "ni-rem"]) && home3.late.some((f) => f.item.lead.id === "ni-miss" && f.why === "MISSED") && sets3.no_result.includes("ni-pend"));
+    check("not interested: still in the normal list (no filter / other filters)", il.withoutInactivitySkips(leads3, null).length === leads3.length && il.withoutInactivitySkips(leads3, "pending-result").length === leads3.length);
+    check("not interested: display only (calculateSLAStatus / isFollowUpOverdue untouched, one helper in three places)",
+      !read("lib/calculateSLAStatus.ts").includes("inactivityLate") && groupsSrc.includes("leads.filter(skipsInactivityLate)") && read("lib/homeV3.ts").includes("isInactivityLate(lead, calendar)") && leadList.includes("withoutInactivitySkips(result, homeFilter)"));
+  }
   const ids = groups.reduce((s, g) => s + g.count, 0);
   const union = new Set(pg.PRIORITY.flatMap((k) => raw[k] || []));
   check("fixed data: each lead in one block only; total = distinct leads", ids === union.size && groups.find((g) => g.kind === "no_result").count === 2 && groups.find((g) => g.kind === "not_called_again").count === 1 && groups.find((g) => g.kind === "not_called_again").leadId === "nca" && groups.find((g) => g.kind === "no_activity").count === 1 && groups.find((g) => g.kind === "no_activity").leadId === "o-none");

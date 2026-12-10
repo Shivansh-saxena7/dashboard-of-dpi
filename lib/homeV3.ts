@@ -2,7 +2,8 @@
 // source as the old Home); these functions only pick and word them, so "Do this now", progress and follow-ups can never
 // show two different numbers for the same thing.
 import type { WorkingCalendar } from "./workingCalendar.ts";
-import { isFollowUpOverdue, isMissedReminder, isPendingResult, isVisitDueToday, type UpNextItem as QItem } from "./employeeHome.ts";
+import { isInactivityLate } from "./inactivityLate.ts";
+import { isMissedReminder, isPendingResult, isVisitDueToday, type UpNextItem as QItem } from "./employeeHome.ts";
 
 const IST_OFFSET_MS = 5.5 * 3600e3;
 
@@ -109,7 +110,7 @@ export function homeModel(queue: QItem[], reminderAt: Map<string, number> | null
     if (isMissedReminder(lead, missedAt)) {
       const at = missedAt?.get(lead.id) ?? null;
       late.push({ item: it, kind: "late", at, why: "MISSED", daysLate: at ? Math.max(1, istDayIndex(now) - istDayIndex(at)) : 1 });
-    } else if (isFollowUpOverdue(lead, calendar)) {
+    } else if (isInactivityLate(lead, calendar)) {
       const v = lead.lead_history?.[0]?.last_activity_at;
       const at = v ? Date.parse(v) : NaN;
       late.push({ item: it, kind: "late", at: Number.isFinite(at) ? at : null, why: "OVERDUE", daysLate: Number.isFinite(at) ? Math.max(1, Math.floor((now - at) / DAY)) : 1 });
