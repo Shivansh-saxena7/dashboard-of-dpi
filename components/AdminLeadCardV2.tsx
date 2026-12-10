@@ -133,6 +133,7 @@ function AdminLeadCardV2({
   // Guarded: an unknown status / priority shows the raw value (the old card would throw).
   const statusLabel = LEAD_STATUS_DISPLAY[lead.status]?.label || lead.status;
   const priorityLabel = lead.priority ? LEAD_PRIORITY_DISPLAY[lead.priority]?.label || lead.priority : null;
+  const initial = lead.name?.charAt(0)?.toUpperCase() || "?";
   const dot = (color: string) => <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={dotStyle(color)} aria-hidden="true" />;
 
   return (
@@ -167,6 +168,9 @@ function AdminLeadCardV2({
               </span>
             </button>
           )}
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold" style={{ background: lead.isPersonalLead ? "#eaf2ff" : "#f6efdc", color: lead.isPersonalLead ? "#1d4ed8" : PROJECT_TEXT, boxShadow: "inset 0 0 0 1px #e6d9bb" }}>
+            {initial}
+          </span>
           <p className={`min-h-[22px] ${SIZE.number} tabular-nums`} style={{ color: NUMBER_INK }}>{lead.mobile}</p>
           <span className="ml-auto flex flex-wrap items-center gap-1.5">
             {priorityLabel && (

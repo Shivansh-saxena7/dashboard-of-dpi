@@ -77,6 +77,7 @@ function DataCardV2({ lead, onOpen, index = 0, previouslyWith, onJourney }: Data
   const tone: PassTone = showAttemptWarning ? "OVERDUE" : !inLeadsStage ? "FOLLOW_UP" : "NEW";
   const look = PASS[tone];
   const statusLabel = LEAD_STATUS_DISPLAY[lead.status]?.label || lead.status;
+  const initial = lead.name?.charAt(0)?.toUpperCase() || "?";
   const dot = (color: string) => <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={dotStyle(color)} aria-hidden="true" />;
 
   return (
@@ -96,6 +97,9 @@ function DataCardV2({ lead, onOpen, index = 0, previouslyWith, onJourney }: Data
         {/* Row 1: position, number (tap to copy), status. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[11px] font-bold tabular-nums" style={{ color: PROJECT_TEXT }}>{index + 1}</span>
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold" style={{ background: "#f6efdc", color: PROJECT_TEXT, boxShadow: "inset 0 0 0 1px #e6d9bb" }}>
+            {initial}
+          </span>
           <button
             type="button"
             onClick={(e) => {
