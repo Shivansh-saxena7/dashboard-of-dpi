@@ -24,14 +24,15 @@ import { useWorkingCalendar } from "@/lib/useWorkingCalendar";
 import { adminAssignedText, adminCardState, type AdminBadgeTone } from "@/lib/adminCardText";
 import { leadCardFont } from "@/lib/leadCardFont";
 import {
-  cardSurface, dotStyle, DOT, GLASS_BOX, HAIRLINE, HEADER_GLASS, INK, MUTED, NAME_COLOR, NEUTRAL_TAG, NUMBER_INK, PASS, PassTone, SIZE,
-  statusPillStyle, TAG, TEXT2, TINT_TAG, raised
+  dotStyle, DOT, GLASS_BOX, HAIRLINE, INK, NAME_COLOR, NEUTRAL_TAG, NUMBER_INK, SIZE,
+  TAG, TEXT2, TINT_TAG, raised
 } from "@/lib/leadCardLook";
 import AdminLeadHistoryModal from "./AdminLeadHistoryModal";
 import ExistingClientBadge from "./ExistingClientBadge";
 import RecycledBadge from "./RecycledBadge";
 import TimerPausedBadge from "./TimerPausedBadge";
 import LastLogPanel from "./LastLogPanel";
+import { ALERT, CARD_SKIN, CardArt, CardTopLine, LABEL_TEXT, PROJECT_TEXT, STATUS_CHIP, statusDot } from "./leadCardSkin";
 import type { LeadSibling } from "@/lib/useLeadSiblings";
 
 interface AdminLeadCardLead {
@@ -80,13 +81,14 @@ interface AdminLeadCardProps {
 }
 
 // Badge colours (no purple / violet / indigo).
+// 4 alert tones only (red overdue, amber due soon, slate waiting, green ok); the old blue / teal map onto them.
 const BADGE_STYLE: Record<AdminBadgeTone, React.CSSProperties> = {
-  red: raised("#ffeaea", "#fbd5d5", "#b42318"),
-  amber: raised("#fff3dc", "#fbe3b6", "#92400e"),
-  green: raised("#e6f8f0", "#c7ecd9", "#047857"),
-  blue: raised("#eaf2ff", "#d4e3fd", "#1d4ed8"),
-  teal: raised("#e6f8f5", "#c5ebe4", "#0f766e"),
-  slate: NEUTRAL_TAG
+  red: ALERT.bad,
+  amber: ALERT.warn,
+  green: ALERT.ok,
+  blue: ALERT.info,
+  teal: ALERT.ok,
+  slate: ALERT.info
 };
 const FIELD = "block h-11 w-full rounded-[12px] bg-white px-3 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-slate-300";
 const PERSONAL_TAG: React.CSSProperties = raised("#eaf2ff", "#d4e3fd", "#1d4ed8");
@@ -131,10 +133,6 @@ function AdminLeadCardV2({
   // Guarded: an unknown status / priority shows the raw value (the old card would throw).
   const statusLabel = LEAD_STATUS_DISPLAY[lead.status]?.label || lead.status;
   const priorityLabel = lead.priority ? LEAD_PRIORITY_DISPLAY[lead.priority]?.label || lead.priority : null;
-  const initial = lead.name?.charAt(0)?.toUpperCase() || "?";
-  // Presentation only (tone of the card), from the same values.
-  const tone: PassTone = s.recyclingNow ? "OVERDUE" : s.isTerminal || s.isPaused || lead.isPersonalLead ? "QUIET" : lead.leadType !== "DATA" && lead.boardStage !== "LEADS" ? "FOLLOW_UP" : "NEW";
-  const look = PASS[tone];
   const dot = (color: string) => <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={dotStyle(color)} aria-hidden="true" />;
 
   return (
@@ -144,30 +142,55 @@ function AdminLeadCardV2({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: Math.min(index, 10) * 0.04 }}
-      style={cardSurface(tone)}
-      className={`${leadCardFont.className} relative w-full min-w-0 overflow-hidden rounded-[18px] border shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[var(--card-shadow-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+      style={CARD_SKIN}
+      className={`${leadCardFont.className} relative isolate flex flex-col w-full min-w-0 overflow-hidden rounded-[18px] border shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[var(--card-shadow-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
         lead.isPersonalLead ? "ring-2 ring-blue-200" : ""
       }`}
     >
-      <div className="h-[3px]" style={{ background: look.line }} aria-hidden="true" />
-      {/* Header: priority, status, Data, board stage, calls (the old card's pills, same words). */}
-      <div className={`flex flex-wrap items-center gap-1.5 px-3.5 py-1.5 ${HEADER_GLASS}`} style={{ background: look.header }}>
-        {priorityLabel && (
-          <span className={TAG} style={lead.priority === "hot" ? TINT_TAG.hot : lead.priority === "warm" ? TINT_TAG.warm : NEUTRAL_TAG}>{priorityLabel}</span>
-        )}
-        {lead.leadType === "DATA" && (
-          <span className={TAG} style={NEUTRAL_TAG}>
-            {dot(DOT.slate)}
-            Data
+      <CardTopLine />
+      <CardArt />
+      <div className="flex flex-1 flex-col gap-2 px-3.5 pt-2 pb-3">
+        {/* Row 1: select tick, number, then the old card's pills (priority, Data, status, stage, calls), same words. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          {selectable && !s.isTerminal && !readOnly && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={selected}
+              aria-label={selected ? "Deselect lead" : "Select lead"}
+              onClick={() => onToggleSelect?.(lead.id)}
+              className="-m-3 p-3 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              {/* No transition: the tick paints in the very next frame (old card rule). */}
+              <span className={`h-5 w-5 rounded border-2 flex items-center justify-center ${selected ? "bg-blue-600 border-blue-600" : "bg-white border-slate-400"}`}>
+                {selected && <Check size={13} strokeWidth={3} className="text-white" />}
+              </span>
+            </button>
+          )}
+          <p className={`min-h-[22px] ${SIZE.number} tabular-nums`} style={{ color: NUMBER_INK }}>{lead.mobile}</p>
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            {priorityLabel && (
+              <span className={TAG} style={lead.priority === "hot" ? TINT_TAG.hot : lead.priority === "warm" ? TINT_TAG.warm : NEUTRAL_TAG}>{priorityLabel}</span>
+            )}
+            {lead.leadType === "DATA" && (
+              <span className={TAG} style={NEUTRAL_TAG}>
+                {dot(DOT.slate)}
+                Data
+              </span>
+            )}
+            <span className={TAG} style={STATUS_CHIP}>{dot(statusDot(lead.status))}{statusLabel}</span>
+            {s.stageText && <span className={TAG} style={NEUTRAL_TAG}>{s.stageText}</span>}
+            {s.calledText && <span className="text-[11px] font-semibold tabular-nums" style={{ color: TEXT2 }}>{s.calledText}</span>}
           </span>
-        )}
-        <span className={TAG} style={statusPillStyle(lead.status)}>{statusLabel}</span>
-        {s.stageText && <span className={TAG} style={NEUTRAL_TAG}>{s.stageText}</span>}
-        {s.calledText && <span className="text-[11px] font-semibold tabular-nums" style={{ color: TEXT2 }}>{s.calledText}</span>}
-      </div>
+        </div>
 
-      <div className="flex flex-col gap-2 px-3.5 pt-2.5 pb-3">
-        {/* The old card's timer / pause / leave badges, full text (wraps on a phone, never cut). */}
+        {/* Row 2: project + name (clamped). */}
+        <div className="min-w-0">
+          {lead.project && <p title={lead.project} className={`${SIZE.project} font-semibold truncate`} style={{ color: PROJECT_TEXT }}>{lead.project}</p>}
+          <p title={lead.name} className={`${SIZE.name} break-words line-clamp-2`} style={{ color: NAME_COLOR }}>{lead.name}</p>
+        </div>
+
+        {/* Row 3: the old card's timer / pause / leave badges, full text (wraps on a phone, never cut). */}
         {s.badges.length > 0 && (
           <div className="flex flex-col gap-1" data-testid="admin-card-badges">
             {s.badges.map((b) => (
@@ -175,51 +198,11 @@ function AdminLeadCardV2({
                 <span className={`${WRAP_TAG} ${b.pulse ? "motion-safe:animate-pulse" : ""}`} style={BADGE_STYLE[b.tone]} title={b.exact}>
                   {b.text}
                 </span>
-                {b.exact && <span className="pl-2 text-[11px] font-semibold tabular-nums" style={{ color: MUTED }}>{b.exact}</span>}
+                {b.exact && <span className="pl-2 text-[11px] font-semibold tabular-nums" style={{ color: LABEL_TEXT }}>{b.exact}</span>}
               </div>
             ))}
           </div>
         )}
-
-        <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-start min-[420px]:gap-3">
-          <div className="flex min-w-0 flex-1 items-start gap-2.5">
-            {selectable && !s.isTerminal && !readOnly && (
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={selected}
-                aria-label={selected ? "Deselect lead" : "Select lead"}
-                onClick={() => onToggleSelect?.(lead.id)}
-                className="-m-3 p-3 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-              >
-                {/* No transition: the tick paints in the very next frame (old card rule). */}
-                <span className={`h-5 w-5 rounded border-2 flex items-center justify-center ${selected ? "bg-blue-600 border-blue-600" : "bg-white border-slate-400"}`}>
-                  {selected && <Check size={13} strokeWidth={3} className="text-white" />}
-                </span>
-              </button>
-            )}
-            <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold"
-              style={{ background: lead.isPersonalLead ? "#eaf2ff" : "#eef2f6", color: lead.isPersonalLead ? "#1d4ed8" : TEXT2, boxShadow: `inset 0 0 0 1px ${HAIRLINE}` }}
-            >
-              {initial}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p title={lead.name} className={`${SIZE.name} break-words line-clamp-2`} style={{ color: NAME_COLOR }}>{lead.name}</p>
-              <p className={`mt-0.5 ${SIZE.number} tabular-nums`} style={{ color: NUMBER_INK }}>{lead.mobile}</p>
-              {lead.project && <p className={`${SIZE.project} font-semibold break-words`} style={{ color: look.project }}>{lead.project}</p>}
-            </div>
-          </div>
-          {lead.leadHistoryId && (
-            <LastLogPanel
-              id={lead.leadHistoryId}
-              version={lead.lastActivityAt}
-              called={lead.callCount > 0}
-              resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
-              className="min-[420px]:w-[44%] min-[420px]:max-w-[230px] min-[420px]:shrink-0"
-            />
-          )}
-        </div>
 
         {/* Tags: source / Personal, catcher, Legacy, recycled, existing client, weekly-off pause. Same conditions. */}
         <div className="flex flex-wrap items-center gap-1.5 min-w-0 [&:not(:has(>:not(:empty)))]:hidden">
@@ -259,7 +242,7 @@ function AdminLeadCardV2({
         {/* Owner / Assigned (old words). The team-reserve select only for an unowned lead, never read-only. */}
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-[12px] px-3 py-2" style={GLASS_BOX}>
           <div className="min-w-0 flex-1">
-            <p className={`${SIZE.factLabel} font-bold`} style={{ color: MUTED }}>Owner</p>
+            <p className={`${SIZE.factLabel} font-bold`} style={{ color: LABEL_TEXT }}>Owner</p>
             {lead.ownerName ? (
               <p className="text-[13.5px] font-extrabold" style={{ color: INK }}>{lead.ownerName}</p>
             ) : (
@@ -288,13 +271,23 @@ function AdminLeadCardV2({
           </div>
           {lead.assignedAt && (
             <div className="text-right">
-              <p className={`${SIZE.factLabel} font-bold`} style={{ color: MUTED }}>Assigned</p>
+              <p className={`${SIZE.factLabel} font-bold`} style={{ color: LABEL_TEXT }}>Assigned</p>
               <p className="text-[12.5px] font-semibold tabular-nums" style={{ color: INK }}>{adminAssignedText(lead.assignedAt)}</p>
             </div>
           )}
         </div>
 
-        <div className="border-t border-dashed" style={{ borderColor: HAIRLINE }} aria-hidden="true" />
+        {/* Last note: full width, 2 lines. */}
+        {lead.leadHistoryId && (
+          <LastLogPanel
+            id={lead.leadHistoryId}
+            version={lead.lastActivityAt}
+            called={lead.callCount > 0}
+            resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
+            className="w-full"
+          />
+        )}
+        <div className="mt-auto border-t border-dashed" style={{ borderColor: HAIRLINE }} aria-hidden="true" />
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"

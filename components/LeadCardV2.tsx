@@ -27,14 +27,15 @@ import { tagText } from "@/lib/reassignedJourney";
 import { leadCardFont } from "@/lib/leadCardFont";
 import { oldSlaBadge, oldAssignedText, oldAgo } from "@/lib/cardText";
 import {
-  formatMobileDisplay, FACT_LABEL, FACT_VALUE, FACTS_BOX, NUMBER_INK, CHAMPAGNE, dotStyle, BUTTON_BG, CALL_BUTTON, cardSurface, DOCK, FACTS,
-  callStyle, GLASS_BOX, NAME_COLOR, DOT, formatExactTime, GOLD, HAIRLINE, HEADER_GLASS, ICON_BUTTON, INK, NEUTRAL_TAG, PASS, PassTone, SIZE,
-  statusPillStyle, TAG, TEXT2, TINT_TAG
+  formatMobileDisplay, FACT_VALUE, FACTS_BOX, NUMBER_INK, CHAMPAGNE, dotStyle, BUTTON_BG, CALL_BUTTON, DOCK, FACTS,
+  callStyle, GLASS_BOX, NAME_COLOR, DOT, formatExactTime, GOLD, HAIRLINE, ICON_BUTTON, INK, NEUTRAL_TAG, PASS, PassTone, SIZE,
+  TAG, TEXT2, TINT_TAG
 } from "@/lib/leadCardLook";
 import FactIcon from "@/components/FactIcon";
 import LeadCardMore, { ExpandSection } from "./LeadCardMore";
 import WhatsAppIcon from "./WhatsAppIcon";
 import LastLogPanel from "./LastLogPanel";
+import { ALERT, ALERT_FOR_TONE, CARD_SKIN, CardArt, CardTopLine, PROJECT_TEXT, SKIN_FACT_LABEL, STATUS_CHIP, statusDot } from "./leadCardSkin";
 import TimerPausedBadge from "./TimerPausedBadge";
 
 interface LeadCardLead {
@@ -132,75 +133,70 @@ function LeadCardV2({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith,
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: Math.min(index, 8) * 0.04 }}
       onClick={() => onOpen(lead.id)}
-      style={cardSurface(tone)}
-      className={`${leadCardFont.className} relative w-full min-w-0 scroll-mt-28 overflow-hidden rounded-[18px] border cursor-pointer shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[var(--card-shadow-hover)] focus-within:ring-2 focus-within:ring-slate-300 motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
+      style={CARD_SKIN}
+      className={`${leadCardFont.className} relative isolate flex flex-col w-full min-w-0 scroll-mt-28 overflow-hidden rounded-[18px] border cursor-pointer shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[var(--card-shadow-hover)] focus-within:ring-2 focus-within:ring-slate-300 motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
     >
-      <div className="h-[3px]" style={{ background: look.line }} aria-hidden="true" />
-      {/* Header: position, priority, status. */}
-      <div className={`flex flex-wrap items-center gap-1.5 px-3.5 py-1.5 ${HEADER_GLASS}`} style={{ background: look.header }}>
-        <span className="text-[11px] font-bold tabular-nums" style={{ color: CHAMPAGNE.text }}>{index + 1}</span>
-        {priorityLabel && (
-          <span className={TAG} style={lead.priority === "hot" ? TINT_TAG.hot : lead.priority === "warm" ? TINT_TAG.warm : NEUTRAL_TAG}>{priorityLabel}</span>
-        )}
-        <span className={TAG} style={statusPillStyle(lead.status)}>{statusLabel}</span>
-      </div>
+      <CardTopLine />
+      <CardArt />
+      <div className="flex flex-1 flex-col gap-2 px-3.5 pt-1.5 pb-3">
+        {/* Row 1: position, number (tap to copy), priority, status. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[11px] font-bold tabular-nums" style={{ color: PROJECT_TEXT }}>{index + 1}</span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigator.clipboard?.writeText(lead.mobile).then(() => toast.success("Number copied"), () => {});
+            }}
+            title="Tap to copy"
+            className={`min-h-11 ${SIZE.number} tabular-nums cursor-copy rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300`}
+            style={{ color: NUMBER_INK }}
+          >
+            {formatMobileDisplay(lead.mobile)}
+          </button>
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            {priorityLabel && (
+              <span className={TAG} style={lead.priority === "hot" ? TINT_TAG.hot : lead.priority === "warm" ? TINT_TAG.warm : NEUTRAL_TAG}>{priorityLabel}</span>
+            )}
+            <span className={TAG} style={STATUS_CHIP}>{dot(statusDot(lead.status))}{statusLabel}</span>
+          </span>
+        </div>
 
-      <div className="flex flex-col gap-2 px-3.5 pt-2.5 pb-3">
-        {/* The old card's timer badge, full text (wraps on a phone, never cut). */}
+        {/* Row 2: project + name (clamped). */}
+        <div className="min-w-0">
+          {lead.project && <p title={lead.project} className={`${SIZE.project} font-semibold truncate`} style={{ color: PROJECT_TEXT }}>{lead.project}</p>}
+          <p title={lead.name} className={`${SIZE.name} break-words line-clamp-2`} style={{ color: NAME_COLOR }}>{lead.name}</p>
+        </div>
+
+        {/* Row 3: the old card's timer badge, full text (wraps on a phone, never cut). */}
         {slaBadge && (
           <p
             data-testid="card-sla"
             title={recycleCutoff ? `Exact time: ${recycleCutoff.cutoffAt.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : undefined}
-            className={`flex w-fit max-w-full items-start gap-1.5 rounded-[12px] bg-white px-2.5 py-1.5 text-[12.5px] font-extrabold leading-snug ${slaBadge.pulse ? "motion-safe:animate-pulse" : ""}`}
-            style={{ color: look.accent, boxShadow: `inset 0 0 0 1px ${look.accent}33` }}
+            className={`flex w-fit max-w-full items-start gap-1.5 rounded-[12px] px-2.5 py-1.5 text-[12.5px] font-extrabold leading-snug ${slaBadge.pulse ? "motion-safe:animate-pulse" : ""}`}
+            style={ALERT[ALERT_FOR_TONE[tone]]}
           >
             <Timer size={13} strokeWidth={2} className="mt-px shrink-0" aria-hidden="true" />
             <span>{slaBadge.label}</span>
           </p>
         )}
 
-        <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-start min-[420px]:gap-3">
-          <div className="min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigator.clipboard?.writeText(lead.mobile).then(() => toast.success("Number copied"), () => {});
-              }}
-              title="Tap to copy"
-              className={`block min-h-11 ${SIZE.number} tabular-nums cursor-copy rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300`}
-              style={{ color: NUMBER_INK }}
-            >
-              {formatMobileDisplay(lead.mobile)}
-            </button>
-            {lead.project && <p className={`${SIZE.project} font-semibold truncate`} style={{ color: look.project }}>{lead.project}</p>}
-            <p title={lead.name} className={`${SIZE.name} break-words line-clamp-2`} style={{ color: NAME_COLOR }}>{lead.name}</p>
-          </div>
-          <LastLogPanel
-            id={lead.leadHistoryId}
-            version={lead.last_activity_at}
-            called={lead.call_count > 0}
-            resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
-            className="min-[420px]:w-[46%] min-[420px]:max-w-[230px] min-[420px]:shrink-0"
-          />
-        </div>
-
         {/* Facts: the old meta line (last activity, assigned, calls), same words. */}
         <dl className={FACTS} style={FACTS_BOX}>
           {lead.last_activity_at && (
             <div className="min-w-0">
-              <dt className={FACT_LABEL}><FactIcon name="activity" />Last activity</dt>
+              <dt className={SKIN_FACT_LABEL}><FactIcon name="activity" />Last activity</dt>
               <dd className={`${FACT_VALUE} tabular-nums`}>{oldAgo(now.getTime() - new Date(lead.last_activity_at).getTime())}</dd>
             </div>
           )}
           {lead.assigned_at && (
             <div className="min-w-0">
-              <dt className={FACT_LABEL}><FactIcon name="assigned" />Assigned</dt>
+              <dt className={SKIN_FACT_LABEL}><FactIcon name="assigned" />Assigned</dt>
               <dd className={`${FACT_VALUE} tabular-nums`}>{oldAssignedText(lead.assigned_at)}</dd>
             </div>
           )}
           <div className="min-w-0">
-            <dt className={FACT_LABEL}><FactIcon name="calls" />Calls</dt>
+            <dt className={SKIN_FACT_LABEL}><FactIcon name="calls" />Calls</dt>
             <dd className={`${FACT_VALUE} tabular-nums`}>{lead.call_count > 0 ? `${lead.call_count} ${lead.call_count === 1 ? "call" : "calls"}` : "No calls yet"}</dd>
           </div>
         </dl>
@@ -282,7 +278,15 @@ function LeadCardV2({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith,
           </div>
         )}
 
-        <div className="border-t border-dashed" style={{ borderColor: CHAMPAGNE.line }} aria-hidden="true" />
+        {/* Last note: full width, 2 lines. */}
+        <LastLogPanel
+          id={lead.leadHistoryId}
+          version={lead.last_activity_at}
+          called={lead.call_count > 0}
+          resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
+          className="w-full"
+        />
+        <div className="mt-auto border-t border-dashed" style={{ borderColor: CHAMPAGNE.line }} aria-hidden="true" />
         <div className={DOCK}>
           <motion.a href={`tel:${lead.mobile}`} onClick={handleCallClick} whileTap={{ scale: 0.98 }} style={callStyle(tone)} className={`${CALL_BUTTON} ${SIZE.button}`}>
             <Phone size={16} strokeWidth={2} />
