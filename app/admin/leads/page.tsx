@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import { supabase } from "@/lib/supabase";
 import AdminLeadCard from "@/components/AdminLeadCard";
 import AdminLeadCardV2 from "@/components/AdminLeadCardV2";
+import { FB_CHEVRON, FB_GRID, FB_INPUT, FB_LINK, FB_SEARCH, FB_SEARCH_ICON, FB_SELECT, FB_SURFACE, fbToggle } from "@/components/leadCardSkin";
 import { useAdminCardMode } from "@/lib/adminCardMode";
 import ExportPreviewTable from "@/components/ExportPreviewTable";
 import ManualLeadEntryModal from "@/components/ManualLeadEntryModal";
@@ -100,11 +101,11 @@ function FilterSelect({
       <select
         value={value}
         onChange={onChange}
-        className="appearance-none w-full h-11 rounded-lg bg-slate-50 border border-slate-200 pl-3 pr-8 text-xs font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition"
+        className={FB_SELECT}
       >
         {children}
       </select>
-      <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+      <ChevronDown size={14} className={FB_CHEVRON} />
     </div>
   );
 }
@@ -1076,19 +1077,20 @@ export default function AdminLeadsPage() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white rounded-[24px] border border-slate-100 shadow-md p-6 space-y-4"
+        className={`${FB_SURFACE} space-y-3 sm:p-4`}
+        data-filter-bar="admin-leads"
       >
         <div className="relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} className={FB_SEARCH_ICON} />
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search name, mobile, or project..."
-            className="w-full h-12 rounded-xl bg-slate-50 border border-slate-200 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition"
+            className={FB_SEARCH}
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className={FB_GRID}>
           <FilterSelect value={employeeFilter} onChange={(e) => setEmployeeFilter(e.target.value)}>
             <option value="">All Employees</option>
             {employeeOptions.map((emp) => (
@@ -1154,11 +1156,7 @@ export default function AdminLeadsPage() {
           <button
             type="button"
             onClick={() => setRecyclingSoonFilter((v) => !v)}
-            className={`h-11 rounded-lg px-3 text-xs font-semibold border transition ${
-              recyclingSoonFilter
-                ? "bg-amber-100 border-amber-300 text-amber-700"
-                : "bg-slate-50 border-slate-200 text-slate-600"
-            }`}
+            className={fbToggle(recyclingSoonFilter)}
           >
             ⚠️ Recycling Soon
           </button>
@@ -1166,11 +1164,7 @@ export default function AdminLeadsPage() {
           <button
             type="button"
             onClick={() => setPersonalOnlyFilter((v) => !v)}
-            className={`h-11 rounded-lg px-3 text-xs font-semibold border transition ${
-              personalOnlyFilter
-                ? "bg-blue-100 border-blue-300 text-blue-700"
-                : "bg-slate-50 border-slate-200 text-slate-600"
-            }`}
+            className={fbToggle(personalOnlyFilter)}
           >
             🔒 Personal Only
           </button>
@@ -1203,12 +1197,12 @@ export default function AdminLeadsPage() {
               is a safety net under that even on the smallest phones
               (~320px) — same col-span-2 escape hatch already used
               below for the custom date-range inputs. */}
-          <div className="col-span-2 flex flex-wrap items-center gap-2">
+          <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3 lg:col-span-6">
             <button
               onClick={handleTogglePreview}
               disabled={exportIsEmpty || previewLoading}
               className={`flex items-center gap-1.5 h-11 px-3 rounded-lg text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed transition ${
-                showPreviewTable ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"
+                showPreviewTable ? "bg-[#1e293b] text-white" : "border border-[#e6d9bb] bg-[#FFFDF8] text-[#7d6028] hover:bg-[#f6efdc]"
               }`}
             >
               <Table2 size={14} />
@@ -1235,18 +1229,18 @@ export default function AdminLeadsPage() {
           </div>
 
           {dateRangeFilter === "CUSTOM" && (
-            <div className="col-span-2 flex gap-2">
+            <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-6">
               <input
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                className={`flex-1 ${FB_INPUT}`}
               />
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                className={`flex-1 ${FB_INPUT}`}
               />
             </div>
           )}
@@ -1280,7 +1274,7 @@ export default function AdminLeadsPage() {
               <button
                 onClick={handleToggleSelectAll}
                 disabled={selectAllFetching}
-                className="text-xs font-bold text-blue-700 hover:text-blue-900 disabled:opacity-50 disabled:cursor-wait"
+                className={`${FB_LINK} disabled:cursor-wait`}
               >
                 {selectAllFetching
                   ? "Fetching all matching leads..."

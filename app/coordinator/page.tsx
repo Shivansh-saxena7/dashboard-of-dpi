@@ -1,6 +1,7 @@
 "use client";
 
 import ScrollHintRow from "@/components/ScrollHintRow";
+import { FB_CHEVRON, FB_GRID, FB_INPUT, FB_SEARCH, FB_SEARCH_ICON, FB_SELECT, FB_SURFACE, fbTab, fbTabCount } from "@/components/leadCardSkin";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
@@ -113,11 +114,11 @@ function FilterSelect({
       <select
         value={value}
         onChange={onChange}
-        className="appearance-none w-full h-11 rounded-lg bg-slate-50 border border-slate-200 pl-3 pr-8 text-xs font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition"
+        className={FB_SELECT}
       >
         {children}
       </select>
-      <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+      <ChevronDown size={14} className={FB_CHEVRON} />
     </div>
   );
 }
@@ -1301,18 +1302,12 @@ export default function CoordinatorDashboard() {
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`flex min-h-11 items-center gap-1.5 shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold transition ${
-              activeTab === tab.key
-                ? "bg-slate-900 text-white shadow-[inset_0_-2px_0_#D4AF37]"
-                : "bg-white text-slate-600 border border-slate-200"
-            }`}
+            className={fbTab(activeTab === tab.key)}
           >
             {tab.label}
             {tab.count !== undefined && (
               <span
-                className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
-                  activeTab === tab.key ? "bg-white/20" : "bg-slate-100 text-slate-500"
-                }`}
+                className={fbTabCount(activeTab === tab.key)}
               >
                 {tab.count}
               </span>
@@ -1323,18 +1318,18 @@ export default function CoordinatorDashboard() {
 
       {activeTab === "LEADS" && (
         <div className="space-y-4">
-          <div className="bg-white rounded-[24px] border border-slate-100 shadow-md p-6 space-y-4">
+          <div className={`${FB_SURFACE} space-y-3 sm:p-4`} data-filter-bar="coordinator">
             <div className="relative">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={16} className={FB_SEARCH_ICON} />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name, mobile, or project..."
-                className="w-full h-12 rounded-xl bg-slate-50 border border-slate-200 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition"
+                className={FB_SEARCH}
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <div className={FB_GRID}>
               <FilterSelect value={employeeFilter} onChange={(e) => setEmployeeFilter(e.target.value)}>
                 <option value="">All Employees</option>
                 {employeeOptions.map((emp) => (
@@ -1409,7 +1404,7 @@ export default function CoordinatorDashboard() {
                 <option value="SLA_URGENCY">SLA Urgency</option>
               </FilterSelect>
 
-              <div className="col-span-2 flex flex-wrap items-center gap-2">
+              <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3 lg:col-span-6">
                 <button
                   onClick={() => setManualEntryOpen(true)}
                   className="flex items-center gap-1.5 h-11 px-3 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100 transition"
@@ -1421,7 +1416,7 @@ export default function CoordinatorDashboard() {
                   onClick={() => setShowPreviewTable((v) => !v)}
                   disabled={visibleLeads.length === 0}
                   className={`flex items-center gap-1.5 h-11 px-3 rounded-lg text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed transition ${
-                    showPreviewTable ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"
+                    showPreviewTable ? "bg-[#1e293b] text-white" : "border border-[#e6d9bb] bg-[#FFFDF8] text-[#7d6028] hover:bg-[#f6efdc]"
                   }`}
                 >
                   <Table2 size={14} />
@@ -1448,18 +1443,18 @@ export default function CoordinatorDashboard() {
               </div>
 
               {dateRangeFilter === "CUSTOM" && (
-                <div className="col-span-2 flex gap-2">
+                <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-6">
                   <input
                     type="date"
                     value={customStart}
                     onChange={(e) => setCustomStart(e.target.value)}
-                    className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                    className={`flex-1 ${FB_INPUT}`}
                   />
                   <input
                     type="date"
                     value={customEnd}
                     onChange={(e) => setCustomEnd(e.target.value)}
-                    className="flex-1 h-11 rounded-lg bg-slate-50 border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                    className={`flex-1 ${FB_INPUT}`}
                   />
                 </div>
               )}

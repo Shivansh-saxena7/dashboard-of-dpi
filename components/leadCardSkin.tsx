@@ -89,3 +89,33 @@ export const NOTE_ROW = "w-full [&>[data-testid=last-note-none]]:flex [&>[data-t
 
 // Full-width alert strip (timer text + exact time in one box).
 export const ALERT_STRIP = "flex w-full flex-wrap items-start gap-x-2 gap-y-0.5 rounded-[12px] px-3 py-2 text-[12.5px] font-extrabold leading-snug";
+
+// ---- Filter bar (2026-12-10): same cream / gold / slate look as the cards. Classes only. ----
+// Panel around tabs + search + selects.
+export const FB_SURFACE = "rounded-[16px] border border-[#e6d9bb] bg-[linear-gradient(180deg,#FBF9F4_0%,#F3ECDA_100%)] p-2.5 shadow-[0_1px_2px_rgba(125,96,40,.06),0_8px_20px_-12px_rgba(125,96,40,.18)]";
+export const FB_PANEL = `mx-4 mt-3 flex flex-col gap-2.5 ${FB_SURFACE}`;
+// Sticky bar variant (Data list): cream, hairline bottom border.
+export const FB_STICKY = "sticky top-16 z-20 mt-2 space-y-2 border-b border-[#e6d9bb] bg-[#FBF9F4]/95 px-4 py-2 backdrop-blur";
+// Search box: 44px, white on cream, gold focus ring.
+export const FB_SEARCH = "w-full h-11 rounded-[12px] bg-white border border-[#e6d9bb] pl-10 pr-3 text-sm text-[#334155] placeholder:text-[#526071] outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37] transition";
+export const FB_SEARCH_ICON = "absolute left-3.5 top-1/2 -translate-y-1/2 text-[#526071] pointer-events-none";
+// Selects / date inputs: one height (44px).
+export const FB_SELECT = "appearance-none w-full h-11 rounded-[12px] bg-white border border-[#e6d9bb] pl-3 pr-8 text-xs font-semibold text-[#334155] outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37] transition";
+export const FB_INPUT = "h-11 rounded-[12px] bg-white border border-[#e6d9bb] px-3 text-xs font-semibold text-[#334155] outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37] appearance-none";
+export const FB_CHEVRON = "absolute right-2.5 top-1/2 -translate-y-1/2 text-[#526071] pointer-events-none";
+// Selects grid: 2 columns on a phone, 3 on a tablet, 6 on a desktop.
+export const FB_GRID = "grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6";
+// Stage tabs: active = slate fill + gold underline; inactive = cream with slate text. 44px.
+export const fbTab = (active: boolean) =>
+  `flex items-center gap-1.5 shrink-0 h-11 px-3.5 rounded-[12px] text-sm font-bold transition ${
+    active ? "bg-[#1e293b] text-white shadow-[inset_0_-3px_0_#D4AF37,0_4px_10px_-4px_rgba(15,23,42,.35)]" : "bg-[#FFFDF8] text-[#334155] border border-[#e6d9bb]"
+  }`;
+export const fbTabCount = (active: boolean) => `text-[11px] font-bold px-1.5 py-0.5 rounded-full ${active ? "bg-white/15 text-white" : "bg-[#f6efdc] text-[#7d6028]"}`;
+// On / off filter buttons: on = gold, off = white. 44px.
+export const fbToggle = (on: boolean) =>
+  `h-11 rounded-[12px] px-3 text-xs font-semibold border transition ${on ? "bg-[#f6efdc] border-[#D4AF37] text-[#7d6028]" : "bg-white border-[#e6d9bb] text-[#334155]"}`;
+// Active filter chip: 28px gold-outline chip inside a 44px tap area (the whole button clears the filter, as before).
+export const FB_CHIP_TAP = "inline-flex min-h-11 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60";
+export const FB_CHIP = "inline-flex h-7 items-center gap-1.5 rounded-full border border-[#D4AF37] bg-[#FFFDF8] px-3 text-[12.5px] font-semibold text-[#7d6028]";
+// Text-style action in the bar (Select All Filtered / Clear): gold outline, 44px.
+export const FB_LINK = "inline-flex h-11 items-center rounded-[12px] border border-[#e6d9bb] bg-[#FFFDF8] px-3.5 text-[13px] font-bold text-[#7d6028] transition hover:bg-[#f6efdc] disabled:opacity-60";

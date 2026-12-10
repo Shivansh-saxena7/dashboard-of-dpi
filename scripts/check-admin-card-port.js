@@ -58,7 +58,8 @@ admin = admin.replace("lead_history!inner (\n          id, assigned_at,", "lead_
 // 2026-12-09 (admin UI fix 2, user-approved): hash updated for colour classes only (no purple); logic, text and layout untouched.
 // 2026-12-09 (fix/new-and-whatsapp-freshness, user-approved, admin New = untouched rule): Status "New" uses
 // lib/adminNewFilter.ts, New defaults Type to Leads, label "New (not touched yet)"; user-approved, class-only: taps h-10 -> h-11.
-eq("admin page = main once the additive lines are taken out (bulk select / Reassign / Junk / confirm / select-all untouched)", sha(admin), "f88a2a7654a9d8c994143ca3e41bce9c6e5d3e7ebaaebcaefaf94c16ab4f3b90");
+// 2026-12-10 (fix/filter-bar-look, user-approved, class-only): filter bar restyled through components/leadCardSkin.tsx (cream panel, 44px search/selects, gold/slate active); logic, text, params and testids untouched.
+eq("admin page = main once the additive lines are taken out (bulk select / Reassign / Junk / confirm / select-all untouched)", sha(admin), "66007659d1eb43d588ee1fbe6ebbd185255c9109f1866953e148bf1d244efbad");
 const COORD_ADDED = [
   'import AdminLeadCardV2 from "@/components/AdminLeadCardV2";\n',
   'import { useAdminCardMode } from "@/lib/adminCardMode";\n',
@@ -73,7 +74,8 @@ for (const a of COORD_ADDED) {
 coord = coord.replace("                  <CoordinatorCard\n", "                  <AdminLeadCard\n");
 // 2026-12-09 (admin UI fix 1, user-approved): coordinator hash updated for classes only (44px tabs, scroll hint wrapper, no purple); logic untouched.
 // 2026-12-09 (fix/new-and-whatsapp-freshness, user-approved, class-only): taps h-10 -> h-11, active tab slate/gold (no blue gradient).
-eq("coordinator page = main once the additive lines are taken out (reassign / verify / remarks / exports untouched)", sha(coord), "1ce29314e54581d8e405b387e6fd5c5ebe411257593707d588b81f5830fc0952");
+// 2026-12-10 (fix/filter-bar-look, user-approved, class-only): filter bar restyled through components/leadCardSkin.tsx (cream panel, 44px search/selects, gold/slate active); logic, text, params and testids untouched.
+eq("coordinator page = main once the additive lines are taken out (reassign / verify / remarks / exports untouched)", sha(coord), "02068d1a1a0cc138830bb1285d58803ffdf6ca97c1cd51578d1dd8613b116fbd");
 
 // 2) Old words and rules.
 const t = load("lib/adminCardText.ts");

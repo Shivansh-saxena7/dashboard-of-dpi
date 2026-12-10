@@ -8,6 +8,8 @@ import { motion } from "framer-motion";
 import { Search, ChevronDown } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import LeadCard from "./LeadCard";
+import ScrollHintRow from "./ScrollHintRow";
+import { FB_CHEVRON, FB_CHIP, FB_CHIP_TAP, FB_GRID, FB_INPUT, FB_PANEL, FB_SEARCH, FB_SEARCH_ICON, FB_SELECT, fbTab, fbTabCount, fbToggle } from "./leadCardSkin";
 import LeadCardV2 from "./LeadCardV2";
 import { CARD_GRID_CLASS, CARD_LIST_CLASS, useEmployeeCardMode } from "@/lib/employeeCardMode";
 import LeadDetailModal from "./LeadDetailModal";
@@ -80,11 +82,11 @@ function FilterSelect({
       <select
         value={value}
         onChange={onChange}
-        className="appearance-none w-full h-11 sm:h-10 rounded-xl bg-white border border-slate-200 pl-3 pr-8 text-xs font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-300 transition"
+        className={FB_SELECT}
       >
         {children}
       </select>
-      <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+      <ChevronDown size={14} className={FB_CHEVRON} />
     </div>
   );
 }
@@ -912,11 +914,13 @@ export default function LeadList({ employeeId }: LeadListProps) {
             data-testid="extra-filter-chip"
             onClick={() => setExtraFilter(null)}
             aria-label={`Clear filter: ${EXTRA_FILTER_LABELS[extraFilter]}`}
-            className="flex min-h-11 items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900"
+            className={FB_CHIP_TAP}
           >
-            {EXTRA_FILTER_LABELS[extraFilter]}
-            {extraFilter !== "not-called-again" && (!extraReminders.loaded || !remindedLeads.loaded) ? " (loading)" : ` (${visibleLeads.length})`}
-            <span aria-hidden className="text-base leading-none">×</span>
+            <span className={FB_CHIP}>
+              {EXTRA_FILTER_LABELS[extraFilter]}
+              {extraFilter !== "not-called-again" && (!extraReminders.loaded || !remindedLeads.loaded) ? " (loading)" : ` (${visibleLeads.length})`}
+              <span aria-hidden className="text-base leading-none">×</span>
+            </span>
           </button>
         </div>
       )}
@@ -935,20 +939,23 @@ export default function LeadList({ employeeId }: LeadListProps) {
             data-testid="home-filter-chip"
             onClick={() => setHomeFilter(null)}
             aria-label={`Clear filter: ${HOME_FILTER_LABELS[homeFilter]}`}
-            className="flex min-h-11 items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900"
+            className={FB_CHIP_TAP}
           >
-            From Home: {HOME_FILTER_LABELS[homeFilter]}
-            {homeFilter === "reminders-today" && !todayReminders.loaded ? " (loading)" : ` (${visibleLeads.length})`}
-            <span aria-hidden className="text-base leading-none">×</span>
+            <span className={FB_CHIP}>
+              From Home: {HOME_FILTER_LABELS[homeFilter]}
+              {homeFilter === "reminders-today" && !todayReminders.loaded ? " (loading)" : ` (${visibleLeads.length})`}
+              <span aria-hidden className="text-base leading-none">×</span>
+            </span>
           </button>
         </div>
       )}
+      <div className={FB_PANEL} data-filter-bar="leads">
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="mx-4 mt-4 flex gap-2 overflow-x-auto pb-1"
       >
+        <ScrollHintRow className="gap-2">
         {BOARD_STAGES.map((tab) => {
           const active = activeTab === tab.stage;
 
@@ -956,18 +963,12 @@ export default function LeadList({ employeeId }: LeadListProps) {
             <button
               key={tab.stage}
               onClick={() => setActiveTab(tab.stage)}
-              className={`flex items-center gap-1.5 shrink-0 px-3.5 py-2.5 sm:py-2 rounded-xl text-sm font-bold transition ${
-                active
-                  ? "bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-900 shadow-[0_4px_12px_rgba(217,119,6,0.3)]"
-                  : "bg-white text-slate-600 border border-slate-200"
-              }`}
+              className={fbTab(active)}
             >
               <span>{tab.emoji}</span>
               {tab.label}
               <span
-                className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
-                  active ? "bg-black/10 text-slate-900" : "bg-slate-100 text-slate-500"
-                }`}
+                className={fbTabCount(active)}
               >
                 {tabCounts[tab.stage]}
               </span>
@@ -977,22 +978,17 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
         <button
           onClick={() => setActiveTab("HISTORY")}
-          className={`flex items-center gap-1.5 shrink-0 px-3.5 py-2.5 sm:py-2 rounded-xl text-sm font-bold transition ${
-            onHistoryTab
-              ? "bg-gradient-to-r from-slate-600 to-slate-800 text-white shadow-[0_4px_12px_rgba(30,41,59,0.3)]"
-              : "bg-white text-slate-600 border border-slate-200"
-          }`}
+          className={fbTab(onHistoryTab)}
         >
           <span>📋</span>
           History
           <span
-            className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
-              onHistoryTab ? "bg-white/20" : "bg-slate-100 text-slate-500"
-            }`}
+            className={fbTabCount(onHistoryTab)}
           >
             {slaBreachHistory.length}
           </span>
         </button>
+        </ScrollHintRow>
       </motion.div>
 
       {!onHistoryTab && (
@@ -1001,14 +997,14 @@ export default function LeadList({ employeeId }: LeadListProps) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.05 }}
-            className="mx-4 mt-3 relative"
+            className="relative"
           >
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className={FB_SEARCH_ICON} />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name, mobile, or project..."
-              className="w-full h-12 rounded-2xl bg-white border border-slate-200 pl-10 pr-3 text-sm outline-none shadow-[0_2px_10px_rgba(15,23,42,0.04)] focus:ring-2 focus:ring-amber-200 focus:border-amber-300 transition"
+              className={FB_SEARCH}
             />
           </motion.div>
 
@@ -1026,7 +1022,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.1 }}
-            className="mx-4 mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+            className={FB_GRID}
           >
             <FilterSelect value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
               <option value="">All Projects</option>
@@ -1080,11 +1076,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
             <button
               type="button"
               onClick={() => setRecyclingSoonFilter((v) => !v)}
-              className={`h-11 sm:h-10 rounded-xl px-3 text-xs font-semibold border transition ${
-                recyclingSoonFilter
-                  ? "bg-amber-100 border-amber-300 text-amber-700"
-                  : "bg-white border-slate-200 text-slate-600"
-              }`}
+              className={fbToggle(recyclingSoonFilter)}
             >
               ⚠️ Recycling Soon
             </button>
@@ -1092,9 +1084,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
             <button
               type="button"
               onClick={() => setRecyclingTomorrowFilter((v) => !v)}
-              className={`h-11 sm:h-10 rounded-xl px-3 text-xs font-semibold border transition ${
-                recyclingTomorrowFilter ? "bg-rose-100 border-rose-300 text-rose-700" : "bg-white border-slate-200 text-slate-600"
-              }`}
+              className={fbToggle(recyclingTomorrowFilter)}
             >
               ⏳ Recycling Tomorrow{recyclingTomorrowCount > 0 ? ` (${recyclingTomorrowCount})` : ""}
             </button>
@@ -1102,11 +1092,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
             <button
               type="button"
               onClick={() => setPersonalOnlyFilter((v) => !v)}
-              className={`h-11 sm:h-10 rounded-xl px-3 text-xs font-semibold border transition ${
-                personalOnlyFilter
-                  ? "bg-blue-100 border-blue-300 text-blue-700"
-                  : "bg-white border-slate-200 text-slate-600"
-              }`}
+              className={fbToggle(personalOnlyFilter)}
             >
               🔒 Personal Only
             </button>
@@ -1129,24 +1115,25 @@ export default function LeadList({ employeeId }: LeadListProps) {
             </FilterSelect>
 
             {dateRangeFilter === "CUSTOM" && (
-              <div className="col-span-2 flex gap-2">
+              <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-6">
                 <input
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="flex-1 h-11 sm:h-10 rounded-xl bg-white border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                  className={`flex-1 ${FB_INPUT}`}
                 />
                 <input
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="flex-1 h-11 sm:h-10 rounded-xl bg-white border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                  className={`flex-1 ${FB_INPUT}`}
                 />
               </div>
             )}
           </motion.div>
         </>
       )}
+      </div>
 
       {onHistoryTab ? (
         slaBreachHistory.length === 0 ? (

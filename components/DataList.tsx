@@ -7,6 +7,8 @@ import { motion } from "framer-motion";
 import { Search, ChevronDown } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import DataCard from "./DataCard";
+import ScrollHintRow from "./ScrollHintRow";
+import { FB_CHEVRON, FB_GRID, FB_INPUT, FB_SEARCH, FB_SEARCH_ICON, FB_SELECT, FB_STICKY, FB_SURFACE, fbTab, fbTabCount } from "./leadCardSkin";
 import DataCardV2 from "./DataCardV2";
 import { CARD_GRID_CLASS, CARD_LIST_CLASS, useEmployeeCardMode } from "@/lib/employeeCardMode";
 import DataDetailModal from "./DataDetailModal";
@@ -68,11 +70,11 @@ function FilterSelect({
       <select
         value={value}
         onChange={onChange}
-        className="appearance-none w-full h-11 sm:h-10 rounded-xl bg-white border border-slate-200 pl-3 pr-8 text-xs font-semibold text-slate-600 outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-300 transition"
+        className={FB_SELECT}
       >
         {children}
       </select>
-      <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+      <ChevronDown size={14} className={FB_CHEVRON} />
     </div>
   );
 }
@@ -531,8 +533,8 @@ export default function DataList({ employeeId }: DataListProps) {
       ) : (
         <>
           {/* Stays under the sticky Header (h-16) while the list scrolls. */}
-          <div className="sticky top-16 z-20 mt-2 space-y-2 border-b border-slate-200/70 bg-white/90 px-4 py-2 backdrop-blur">
-            <div className="flex gap-2 overflow-x-auto pb-0.5">
+          <div className={FB_STICKY} data-filter-bar="data">
+            <ScrollHintRow className="gap-2">
               {BOARD_STAGES.map((tab) => {
                 const active = activeTab === tab.stage;
 
@@ -540,33 +542,27 @@ export default function DataList({ employeeId }: DataListProps) {
                   <button
                     key={tab.stage}
                     onClick={() => setActiveTab(tab.stage)}
-                    className={`flex items-center gap-1.5 shrink-0 px-3 py-2 rounded-xl text-sm font-bold transition ${
-                      active
-                        ? "bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-900 shadow-[0_4px_12px_rgba(217,119,6,0.3)]"
-                        : "bg-white text-slate-600 border border-slate-200"
-                    }`}
+                    className={fbTab(active)}
                   >
                     <span>{tab.emoji}</span>
                     {tab.label}
                     <span
-                      className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
-                        active ? "bg-black/10 text-slate-900" : "bg-slate-100 text-slate-500"
-                      }`}
+                      className={fbTabCount(active)}
                     >
                       {tabCounts[tab.stage]}
                     </span>
                   </button>
                 );
               })}
-            </div>
+            </ScrollHintRow>
 
             <div className="relative">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={16} className={FB_SEARCH_ICON} />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name or mobile..."
-                className="w-full h-10 rounded-xl bg-white border border-slate-200 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-amber-200 focus:border-amber-300 transition"
+                className={FB_SEARCH}
               />
             </div>
           </div>
@@ -575,7 +571,7 @@ export default function DataList({ employeeId }: DataListProps) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.05 }}
-            className="mx-4 mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+            className={`mx-4 mt-3 ${FB_GRID} ${FB_SURFACE}`}
           >
             <FilterSelect value={activeStatusFilter} onChange={(e) => chooseStatusFilter(e.target.value)}>
               {statusOptions.map((option) => (
@@ -606,18 +602,18 @@ export default function DataList({ employeeId }: DataListProps) {
             </FilterSelect>
 
             {dateRangeFilter === "CUSTOM" && (
-              <div className="col-span-2 flex gap-2">
+              <div className="col-span-2 flex gap-2 sm:col-span-3 lg:col-span-6">
                 <input
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="flex-1 h-11 sm:h-10 rounded-xl bg-white border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                  className={`flex-1 ${FB_INPUT}`}
                 />
                 <input
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="flex-1 h-11 sm:h-10 rounded-xl bg-white border border-slate-200 px-3 text-xs text-slate-600 outline-none appearance-none"
+                  className={`flex-1 ${FB_INPUT}`}
                 />
               </div>
             )}
