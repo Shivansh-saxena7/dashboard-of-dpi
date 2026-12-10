@@ -6,6 +6,7 @@ import { FileSpreadsheet, FileText, Clock, UserCheck, Share2 } from "lucide-reac
 import toast from "react-hot-toast";
 import { supabase } from "@/lib/supabase";
 import DateInput from "@/components/DateInput";
+import { MobileCard, MobileCardList, GoldPill } from "@/components/MobileCards";
 import { formatTimeStringAsClock } from "@/lib/istTime";
 import {
   calculateDailyHrmsStatus,
@@ -355,6 +356,85 @@ export default function HrAttendancePage() {
     }
   }
 
+  type RangeRow = (typeof rangeRows)[number];
+  // Cell contents shared by the desktop table and the mobile cards (admin UI fix 4): same text, same handlers.
+  const renderStatus = (status: RangeRow["status"], row: RangeRow["row"]) => (
+    <>
+      <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full ${STATUS_DISPLAY[status].className}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} />
+                        {STATUS_DISPLAY[status].label}
+                      </span>
+                      {status === "LATE_COMING" && settings && row && (
+                        <p className="text-xs text-slate-400 mt-1">
+                          Cutoff:{" "}
+                          {formatTimeStringAsClock(
+                            row.attendance_type === "HALF_DAY_SECOND"
+                              ? settings.second_half_ontime_cutoff
+                              : settings.first_half_ontime_cutoff
+                          )}
+                        </p>
+                      )}
+    </>
+  );
+  const shiftText = (row: RangeRow["row"]) =>
+    row && row.attendance_type !== "LEAVE" && row.attendance_type !== "HALF_DAY_MANUAL"
+                        ? new Date(row.shift_start_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) +
+                          (row.attendance_type === "HALF_DAY_SECOND" ? " (2nd half)" : "")
+                        : row
+                        ? "— (bulk upload)"
+                        : "—";
+  const renderManual = (override: RangeRow["override"]) =>
+    override ? (
+                        <span className="flex items-center gap-1.5"><UserCheck size={13} className="text-teal-600" /> {override.marked_by?.name || "—"}</span>
+                      ) : (
+                        "—"
+                      );
+  const renderAction = (employeeId: string, date: string, row: RangeRow["row"], key: string) =>
+    !row &&
+                        (overrideFormKey === key ? (
+                          <div className="flex flex-col gap-2 items-start">
+                            <input
+                              value={overrideReason}
+                              onChange={(e) => setOverrideReason(e.target.value)}
+                              placeholder="Reason (required)"
+                              className="h-11 w-48 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-300 transition"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                disabled={overrideSubmitting}
+                                onClick={() => submitOverride(employeeId, date, "PRESENT")}
+                                className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
+                              >
+                                Present
+                              </button>
+                              <button
+                                disabled={overrideSubmitting}
+                                onClick={() => submitOverride(employeeId, date, "ABSENT")}
+                                className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-60"
+                              >
+                                Absent
+                              </button>
+                              <button
+                                disabled={overrideSubmitting}
+                                onClick={() => {
+                                  setOverrideFormKey(null);
+                                  setOverrideReason("");
+                                }}
+                                className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-60"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setOverrideFormKey(key)}
+                            className="min-h-11 text-xs font-bold px-3 py-1.5 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100"
+                          >
+                            Manual Override
+                          </button>
+                        ));
+
   return (
     <div className="space-y-6 pb-10">
       <motion.div
@@ -483,7 +563,24 @@ export default function HrAttendancePage() {
       {loading ? (
         <div className="text-center text-sm text-slate-400 py-10">Loading...</div>
       ) : viewMode === "DAILY" ? (
-        <div className="rounded-[24px] bg-white border border-slate-100 shadow-[0_4px_20px_rgba(15,23,42,0.06)] overflow-x-auto">
+        <>
+        <MobileCardList testId="hr-attendance-cards">
+          {rangeRows.map(({ employee, date, status, row, override }) => {
+            const key = `${employee.id}::${date}`;
+            const action = renderAction(employee.id, date, row, key);
+            return (
+              <MobileCard
+                key={key}
+                title={employee.name}
+                subtitle={new Date(date).toLocaleDateString([], { month: "short", day: "numeric" })}
+                chip={renderStatus(status, row)}
+                fields={[["Shift Start", shiftText(row)], ["Manual", renderManual(override)]]}
+                actions={action || undefined}
+              />
+            );
+          })}
+        </MobileCardList>
+        <div className="hidden md:block rounded-[24px] bg-white border border-slate-100 shadow-[0_4px_20px_rgba(15,23,42,0.06)] overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-500 font-bold">
@@ -502,91 +599,37 @@ export default function HrAttendancePage() {
                   <tr key={key} className="border-b border-slate-50 last:border-0 align-top hover:bg-slate-50/60 transition-colors">
                     <td className="p-3.5 font-semibold text-slate-800">{employee.name}</td>
                     <td className="p-3.5 text-slate-500">{new Date(date).toLocaleDateString([], { month: "short", day: "numeric" })}</td>
-                    <td className="p-3.5">
-                      <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full ${STATUS_DISPLAY[status].className}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} />
-                        {STATUS_DISPLAY[status].label}
-                      </span>
-                      {status === "LATE_COMING" && settings && row && (
-                        <p className="text-xs text-slate-400 mt-1">
-                          Cutoff:{" "}
-                          {formatTimeStringAsClock(
-                            row.attendance_type === "HALF_DAY_SECOND"
-                              ? settings.second_half_ontime_cutoff
-                              : settings.first_half_ontime_cutoff
-                          )}
-                        </p>
-                      )}
-                    </td>
-                    <td className="p-3.5 text-slate-500">
-                      {row && row.attendance_type !== "LEAVE" && row.attendance_type !== "HALF_DAY_MANUAL"
-                        ? new Date(row.shift_start_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) +
-                          (row.attendance_type === "HALF_DAY_SECOND" ? " (2nd half)" : "")
-                        : row
-                        ? "— (bulk upload)"
-                        : "—"}
-                    </td>
-                    <td className="p-3.5 text-slate-500">
-                      {override ? (
-                        <span className="flex items-center gap-1.5"><UserCheck size={13} className="text-teal-600" /> {override.marked_by?.name || "—"}</span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="p-3.5">
-                      {!row &&
-                        (overrideFormKey === key ? (
-                          <div className="flex flex-col gap-2 items-start">
-                            <input
-                              value={overrideReason}
-                              onChange={(e) => setOverrideReason(e.target.value)}
-                              placeholder="Reason (required)"
-                              className="h-9 w-48 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-300 transition"
-                            />
-                            <div className="flex gap-2">
-                              <button
-                                disabled={overrideSubmitting}
-                                onClick={() => submitOverride(employee.id, date, "PRESENT")}
-                                className="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
-                              >
-                                Present
-                              </button>
-                              <button
-                                disabled={overrideSubmitting}
-                                onClick={() => submitOverride(employee.id, date, "ABSENT")}
-                                className="text-xs font-bold px-3 py-1.5 rounded-full bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-60"
-                              >
-                                Absent
-                              </button>
-                              <button
-                                disabled={overrideSubmitting}
-                                onClick={() => {
-                                  setOverrideFormKey(null);
-                                  setOverrideReason("");
-                                }}
-                                className="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-60"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => setOverrideFormKey(key)}
-                            className="text-xs font-bold px-3 py-1.5 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100"
-                          >
-                            Manual Override
-                          </button>
-                        ))}
-                    </td>
+                    <td className="p-3.5">{renderStatus(status, row)}</td>
+                    <td className="p-3.5 text-slate-500">{shiftText(row)}</td>
+                    <td className="p-3.5 text-slate-500">{renderManual(override)}</td>
+                    <td className="p-3.5">{renderAction(employee.id, date, row, key)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+        </>
       ) : (
-        <div className="rounded-[24px] bg-white border border-slate-100 shadow-[0_4px_20px_rgba(15,23,42,0.06)] overflow-x-auto">
+        <>
+        <MobileCardList testId="hr-attendance-month-cards">
+          {monthlyRows.map(({ employee, counts }) => (
+            <MobileCard
+              key={employee.id}
+              title={employee.name}
+              chip={<GoldPill>Month</GoldPill>}
+              fields={[
+                ["On Time", <span key="o" className="text-emerald-700">{counts.ON_TIME}</span>],
+                ["Late Coming (free)", <span key="l" className="text-amber-700">{counts.LATE_COMING}</span>],
+                ["Half Day", <span key="h" className="text-orange-700">{counts.HALF_DAY}</span>],
+                ["Absent", <span key="a" className="text-red-600">{counts.ABSENT}</span>],
+                ["Leave", <span key="v" className="text-sky-700">{counts.ON_LEAVE}</span>],
+                ["Half Day (Upload)", <span key="u" className="text-orange-700">{counts.HALF_DAY_MANUAL}</span>]
+              ]}
+            />
+          ))}
+        </MobileCardList>
+        <div className="hidden md:block rounded-[24px] bg-white border border-slate-100 shadow-[0_4px_20px_rgba(15,23,42,0.06)] overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-500 font-bold">
@@ -614,6 +657,7 @@ export default function HrAttendancePage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );
