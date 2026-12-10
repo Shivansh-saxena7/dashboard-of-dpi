@@ -21,12 +21,12 @@ import { tagText } from "@/lib/reassignedJourney";
 import { leadCardFont } from "@/lib/leadCardFont";
 import { oldAssignedText, oldDataCallsText, oldDataStageText } from "@/lib/cardText";
 import {
-  formatMobileDisplay, BUTTON_BG, callStyle, CALL_BUTTON, FACT_VALUE, FACTS_BOX, NUMBER_INK, CHAMPAGNE, DOCK, FACTS, dotStyle, DOT, HAIRLINE, ICON_BUTTON, NAME_COLOR, NEUTRAL_TAG, PASS, PassTone, SIZE, TAG, TEXT2, TINT_TAG
+  formatMobileDisplay, BUTTON_BG, callStyle, CALL_BUTTON, FACT_VALUE, FACTS_BOX, NUMBER_INK, CHAMPAGNE, DOCK, FACTS, dotStyle, DOT, HAIRLINE, ICON_BUTTON, NAME_COLOR, NEUTRAL_TAG, PASS, PassTone, SIZE, TEXT2, TINT_TAG
 } from "@/lib/leadCardLook";
 import FactIcon from "@/components/FactIcon";
 import LeadCardMore, { ExpandSection } from "./LeadCardMore";
 import LastLogPanel from "./LastLogPanel";
-import { CARD_SKIN, CardArt, CardTopLine, PROJECT_TEXT, SKIN_FACT_LABEL, STATUS_CHIP, statusDot } from "./leadCardSkin";
+import { CARD_SKIN, CardArt, CardTopLine, PROJECT_TEXT, SKIN_FACT_LABEL, STATUS_CHIP, statusDot, CALL_SOLID, GOLD_OUTLINE, NOTE_ROW, SKIN_TAG as TAG } from "./leadCardSkin";
 import WhatsAppIcon from "./WhatsAppIcon";
 
 interface DataCardLead {
@@ -112,7 +112,7 @@ function DataCardV2({ lead, onOpen, index = 0, previouslyWith, onJourney }: Data
           >
             {formatMobileDisplay(lead.mobile)}
           </button>
-          <span className={`${TAG} ml-auto`} style={STATUS_CHIP}>{dot(statusDot(lead.status))}{statusLabel}</span>
+          <span className={TAG} style={STATUS_CHIP}>{dot(statusDot(lead.status))}{statusLabel}</span>
         </div>
 
         {/* Row 2: name (clamped). */}
@@ -145,7 +145,7 @@ function DataCardV2({ lead, onOpen, index = 0, previouslyWith, onJourney }: Data
 
         {previouslyWith !== undefined && onJourney && (
           <div className="flex items-center gap-2" data-testid="reassigned-tag-row">
-            <span className="min-w-0 truncate rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700" data-testid="reassigned-tag">
+            <span className="block h-7 min-w-0 truncate rounded-full px-2.5 text-[11px] font-semibold leading-7" style={NEUTRAL_TAG} data-testid="reassigned-tag">
               {tagText(previouslyWith)}
             </span>
             <button
@@ -155,24 +155,26 @@ function DataCardV2({ lead, onOpen, index = 0, previouslyWith, onJourney }: Data
                 onJourney(lead.id);
               }}
               data-testid="reassigned-journey"
-              className="shrink-0 min-h-11 rounded-xl border border-blue-200 bg-blue-50 px-3 text-[13px] font-semibold text-blue-700"
+              className="-my-2 inline-flex shrink-0 min-h-11 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
             >
-              Journey
+              <span className="inline-flex h-7 items-center rounded-full px-3 text-[12px] font-bold" style={GOLD_OUTLINE}>Journey</span>
             </button>
           </div>
         )}
 
         {/* Last note: full width, 2 lines. */}
-        <LastLogPanel
-          id={lead.leadHistoryId}
-          version={`${lead.status}|${lead.call_count}|${lead.board_stage ?? ""}`}
-          called={lead.call_count > 0}
-          resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
-          className="w-full"
-        />
+        <div className={NOTE_ROW}>
+          <LastLogPanel
+            id={lead.leadHistoryId}
+            version={`${lead.status}|${lead.call_count}|${lead.board_stage ?? ""}`}
+            called={lead.call_count > 0}
+            resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
+            className="w-full"
+          />
+        </div>
         <div className="mt-auto border-t border-dashed" style={{ borderColor: CHAMPAGNE.line }} aria-hidden="true" />
         <div className={DOCK}>
-          <motion.a href={`tel:${lead.mobile}`} onClick={handleCallClick} whileTap={{ scale: 0.98 }} style={callStyle(tone)} className={`${CALL_BUTTON} ${SIZE.button}`}>
+          <motion.a href={`tel:${lead.mobile}`} onClick={handleCallClick} whileTap={{ scale: 0.98 }} style={{ ...callStyle(tone), ...CALL_SOLID }} className={`${CALL_BUTTON} ${SIZE.button}`}>
             <Phone size={16} strokeWidth={2} />
             Call
           </motion.a>

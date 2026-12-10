@@ -25,14 +25,14 @@ import { adminAssignedText, adminCardState, type AdminBadgeTone } from "@/lib/ad
 import { leadCardFont } from "@/lib/leadCardFont";
 import {
   dotStyle, DOT, GLASS_BOX, HAIRLINE, INK, NAME_COLOR, NEUTRAL_TAG, NUMBER_INK, SIZE,
-  TAG, TEXT2, TINT_TAG, raised
+  TEXT2, TINT_TAG, raised
 } from "@/lib/leadCardLook";
 import AdminLeadHistoryModal from "./AdminLeadHistoryModal";
 import ExistingClientBadge from "./ExistingClientBadge";
 import RecycledBadge from "./RecycledBadge";
 import TimerPausedBadge from "./TimerPausedBadge";
 import LastLogPanel from "./LastLogPanel";
-import { ALERT, CARD_SKIN, CardArt, CardTopLine, LABEL_TEXT, PROJECT_TEXT, STATUS_CHIP, statusDot } from "./leadCardSkin";
+import { ALERT, CARD_SKIN, CardArt, CardTopLine, LABEL_TEXT, PROJECT_TEXT, STATUS_CHIP, statusDot, ALERT_STRIP, GOLD_OUTLINE, NOTE_ROW, SKIN_TAG as TAG } from "./leadCardSkin";
 import type { LeadSibling } from "@/lib/useLeadSiblings";
 
 interface AdminLeadCardLead {
@@ -93,7 +93,6 @@ const BADGE_STYLE: Record<AdminBadgeTone, React.CSSProperties> = {
 const FIELD = "block h-11 w-full rounded-[12px] bg-white px-3 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-slate-300";
 const PERSONAL_TAG: React.CSSProperties = raised("#eaf2ff", "#d4e3fd", "#1d4ed8");
 // Long badges wrap instead of being cut (the old card's full text, on any width).
-const WRAP_TAG = `${TAG} h-auto! min-h-[22px] py-1 whitespace-normal! leading-snug text-left`;
 
 function AdminLeadCardV2({
   lead,
@@ -144,7 +143,7 @@ function AdminLeadCardV2({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: Math.min(index, 10) * 0.04 }}
       style={CARD_SKIN}
-      className={`${leadCardFont.className} relative isolate flex flex-col w-full min-w-0 overflow-hidden rounded-[18px] border shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[var(--card-shadow-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+      className={`${leadCardFont.className} relative isolate flex flex-col self-start h-fit w-full min-w-0 overflow-hidden rounded-[18px] border shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[var(--card-shadow-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
         lead.isPersonalLead ? "ring-2 ring-blue-200" : ""
       }`}
     >
@@ -163,7 +162,7 @@ function AdminLeadCardV2({
               className="-m-3 p-3 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             >
               {/* No transition: the tick paints in the very next frame (old card rule). */}
-              <span className={`h-5 w-5 rounded border-2 flex items-center justify-center ${selected ? "bg-blue-600 border-blue-600" : "bg-white border-slate-400"}`}>
+              <span className={`h-5 w-5 rounded border-2 flex items-center justify-center ${selected ? "bg-[#9c7a1f] border-[#9c7a1f]" : "bg-white border-[#b8a06a]"}`}>
                 {selected && <Check size={13} strokeWidth={3} className="text-white" />}
               </span>
             </button>
@@ -172,7 +171,7 @@ function AdminLeadCardV2({
             {initial}
           </span>
           <p className={`min-h-[22px] ${SIZE.number} tabular-nums`} style={{ color: NUMBER_INK }}>{lead.mobile}</p>
-          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          <span className="flex flex-wrap items-center gap-1.5">
             {priorityLabel && (
               <span className={TAG} style={lead.priority === "hot" ? TINT_TAG.hot : lead.priority === "warm" ? TINT_TAG.warm : NEUTRAL_TAG}>{priorityLabel}</span>
             )}
@@ -184,7 +183,7 @@ function AdminLeadCardV2({
             )}
             <span className={TAG} style={STATUS_CHIP}>{dot(statusDot(lead.status))}{statusLabel}</span>
             {s.stageText && <span className={TAG} style={NEUTRAL_TAG}>{s.stageText}</span>}
-            {s.calledText && <span className="text-[11px] font-semibold tabular-nums" style={{ color: TEXT2 }}>{s.calledText}</span>}
+            {s.calledText && <span className={`${TAG} tabular-nums`} style={NEUTRAL_TAG}>{s.calledText}</span>}
           </span>
         </div>
 
@@ -198,11 +197,9 @@ function AdminLeadCardV2({
         {s.badges.length > 0 && (
           <div className="flex flex-col gap-1" data-testid="admin-card-badges">
             {s.badges.map((b) => (
-              <div key={b.key} className="flex flex-col items-start gap-0.5">
-                <span className={`${WRAP_TAG} ${b.pulse ? "motion-safe:animate-pulse" : ""}`} style={BADGE_STYLE[b.tone]} title={b.exact}>
-                  {b.text}
-                </span>
-                {b.exact && <span className="pl-2 text-[11px] font-semibold tabular-nums" style={{ color: LABEL_TEXT }}>{b.exact}</span>}
+              <div key={b.key} className={`${ALERT_STRIP} ${b.pulse ? "motion-safe:animate-pulse" : ""}`} style={BADGE_STYLE[b.tone]} title={b.exact}>
+                <span className="min-w-0 break-words">{b.text}</span>
+                {b.exact && <span className="ml-auto text-[11.5px] font-semibold tabular-nums">{b.exact}</span>}
               </div>
             ))}
           </div>
@@ -229,12 +226,12 @@ function AdminLeadCardV2({
             <span className={TAG} style={NEUTRAL_TAG}>📒 Legacy</span>
           )}
           {(lead.recycleCount > 0 || lead.recycleReason) && (
-            <span className="inline-flex min-w-0 max-w-full [&>span]:min-h-[22px] [&>span]:text-[11px]!">
+            <span className="inline-flex min-w-0 max-w-full [&>span]:h-6 [&>span]:py-0! [&>span]:leading-6 [&>span]:text-[11px]! [&>span]:bg-[#f6efdc]! [&>span]:text-[#7d6028]! [&>span]:border-[#e6d9bb]!">
               <RecycledBadge reason={lead.recycleReason} fromStage={lead.recycledFromStage} fromStatus={lead.recycledFromStatus} count={lead.recycleCount} fullDetail />
             </span>
           )}
           {lead.siblings && lead.siblings.length > 0 && (
-            <span className="inline-flex [&>span>button]:min-h-11 [&>span>button]:text-[11px]!">
+            <span className="inline-flex [&>span>button]:h-11 [&>span>button]:border-x-0! [&>span>button]:border-y-[10px]! [&>span>button]:border-transparent! [&>span>button]:bg-clip-padding [&>span>button]:py-0! [&>span>button]:px-2! [&>span>button]:text-[11px]! [&>span>button]:bg-[#fff6e5]! [&>span>button]:text-[#92400e]! [&>span>button]:shadow-[inset_0_0_0_1px_#fbe3b6]">
               <ExistingClientBadge siblings={lead.siblings} fullDetail />
             </span>
           )}
@@ -283,21 +280,23 @@ function AdminLeadCardV2({
 
         {/* Last note: full width, 2 lines. */}
         {lead.leadHistoryId && (
-          <LastLogPanel
-            id={lead.leadHistoryId}
-            version={lead.lastActivityAt}
-            called={lead.callCount > 0}
-            resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
-            className="w-full"
-          />
+          <div className={NOTE_ROW}>
+            <LastLogPanel
+              id={lead.leadHistoryId}
+              version={lead.lastActivityAt}
+              called={lead.callCount > 0}
+              resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
+              className="w-full"
+            />
+          </div>
         )}
         <div className="mt-auto border-t border-dashed" style={{ borderColor: HAIRLINE }} aria-hidden="true" />
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-[13px] px-3.5 text-[13px] font-bold transition-[filter] hover:brightness-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
-            style={raised("#eaf2ff", "#d4e3fd", "#1d4ed8")}
+            className="inline-flex h-11 items-center gap-1.5 rounded-[13px] px-3.5 text-[13px] font-bold transition-[filter] hover:brightness-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+            style={GOLD_OUTLINE}
           >
             <History size={15} strokeWidth={2} />
             View History
@@ -306,7 +305,7 @@ function AdminLeadCardV2({
             <button
               type="button"
               onClick={() => setReassignOpen(true)}
-              className="inline-flex min-h-11 items-center rounded-[13px] px-3.5 text-[13px] font-bold transition-[filter] hover:brightness-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+              className="inline-flex h-11 items-center rounded-[13px] px-3.5 text-[13px] font-bold transition-[filter] hover:brightness-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
               style={raised("#e6f8f0", "#c7ecd9", "#047857")}
             >
               🔁 Reassign

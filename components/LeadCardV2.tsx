@@ -29,13 +29,13 @@ import { oldSlaBadge, oldAssignedText, oldAgo } from "@/lib/cardText";
 import {
   formatMobileDisplay, FACT_VALUE, FACTS_BOX, NUMBER_INK, CHAMPAGNE, dotStyle, BUTTON_BG, CALL_BUTTON, DOCK, FACTS,
   callStyle, GLASS_BOX, NAME_COLOR, DOT, formatExactTime, GOLD, HAIRLINE, ICON_BUTTON, INK, NEUTRAL_TAG, PASS, PassTone, SIZE,
-  TAG, TEXT2, TINT_TAG
+  TEXT2, TINT_TAG
 } from "@/lib/leadCardLook";
 import FactIcon from "@/components/FactIcon";
 import LeadCardMore, { ExpandSection } from "./LeadCardMore";
 import WhatsAppIcon from "./WhatsAppIcon";
 import LastLogPanel from "./LastLogPanel";
-import { ALERT, ALERT_FOR_TONE, CARD_SKIN, CardArt, CardTopLine, PROJECT_TEXT, SKIN_FACT_LABEL, STATUS_CHIP, statusDot } from "./leadCardSkin";
+import { ALERT, ALERT_FOR_TONE, CARD_SKIN, CardArt, CardTopLine, PROJECT_TEXT, SKIN_FACT_LABEL, STATUS_CHIP, statusDot, CALL_SOLID, GOLD_OUTLINE, NOTE_ROW, SKIN_TAG as TAG, ALERT_STRIP } from "./leadCardSkin";
 import TimerPausedBadge from "./TimerPausedBadge";
 
 interface LeadCardLead {
@@ -154,7 +154,7 @@ function LeadCardV2({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith,
           >
             {formatMobileDisplay(lead.mobile)}
           </button>
-          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          <span className="flex flex-wrap items-center gap-1.5">
             {priorityLabel && (
               <span className={TAG} style={lead.priority === "hot" ? TINT_TAG.hot : lead.priority === "warm" ? TINT_TAG.warm : NEUTRAL_TAG}>{priorityLabel}</span>
             )}
@@ -173,7 +173,7 @@ function LeadCardV2({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith,
           <p
             data-testid="card-sla"
             title={recycleCutoff ? `Exact time: ${recycleCutoff.cutoffAt.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : undefined}
-            className={`flex w-fit max-w-full items-start gap-1.5 rounded-[12px] px-2.5 py-1.5 text-[12.5px] font-extrabold leading-snug ${slaBadge.pulse ? "motion-safe:animate-pulse" : ""}`}
+            className={`${ALERT_STRIP} ${slaBadge.pulse ? "motion-safe:animate-pulse" : ""}`}
             style={ALERT[ALERT_FOR_TONE[tone]]}
           >
             <Timer size={13} strokeWidth={2} className="mt-px shrink-0" aria-hidden="true" />
@@ -261,7 +261,7 @@ function LeadCardV2({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith,
         {/* "Previously with" + Journey (2026-11-23): only when the list passes both (report-given leads, flag on). */}
         {previouslyWith !== undefined && onJourney && (
           <div className="flex items-center gap-2" data-testid="reassigned-tag-row">
-            <span className="min-w-0 truncate rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700" data-testid="reassigned-tag">
+            <span className="block h-7 min-w-0 truncate rounded-full px-2.5 text-[11px] font-semibold leading-7" style={NEUTRAL_TAG} data-testid="reassigned-tag">
               {tagText(previouslyWith)}
             </span>
             <button
@@ -271,24 +271,26 @@ function LeadCardV2({ lead, now, onOpen, onQuickDial, index = 0, previouslyWith,
                 onJourney(lead.id);
               }}
               data-testid="reassigned-journey"
-              className="shrink-0 min-h-11 rounded-xl border border-blue-200 bg-blue-50 px-3 text-[13px] font-semibold text-blue-700"
+              className="-my-2 inline-flex shrink-0 min-h-11 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
             >
-              Journey
+              <span className="inline-flex h-7 items-center rounded-full px-3 text-[12px] font-bold" style={GOLD_OUTLINE}>Journey</span>
             </button>
           </div>
         )}
 
         {/* Last note: full width, 2 lines. */}
-        <LastLogPanel
-          id={lead.leadHistoryId}
-          version={lead.last_activity_at}
-          called={lead.call_count > 0}
-          resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
-          className="w-full"
-        />
+        <div className={NOTE_ROW}>
+          <LastLogPanel
+            id={lead.leadHistoryId}
+            version={lead.last_activity_at}
+            called={lead.call_count > 0}
+            resultLabel={lead.status !== "NEW" ? LEAD_STATUS_DISPLAY[lead.status]?.label : null}
+            className="w-full"
+          />
+        </div>
         <div className="mt-auto border-t border-dashed" style={{ borderColor: CHAMPAGNE.line }} aria-hidden="true" />
         <div className={DOCK}>
-          <motion.a href={`tel:${lead.mobile}`} onClick={handleCallClick} whileTap={{ scale: 0.98 }} style={callStyle(tone)} className={`${CALL_BUTTON} ${SIZE.button}`}>
+          <motion.a href={`tel:${lead.mobile}`} onClick={handleCallClick} whileTap={{ scale: 0.98 }} style={{ ...callStyle(tone), ...CALL_SOLID }} className={`${CALL_BUTTON} ${SIZE.button}`}>
             <Phone size={16} strokeWidth={2} />
             Call
           </motion.a>
