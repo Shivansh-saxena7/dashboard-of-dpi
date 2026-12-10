@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { Upload, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import DateInput from "@/components/DateInput";
+import { MobileCard, MobileCardList } from "@/components/MobileCards";
 
 const VALID_CODES = new Set(["P", "A", "HD", "WO", "L"]);
 const LEGEND = "P = Present, A = Absent, HD = Half-Day, WO = Week-Off, L = Leave";
@@ -307,12 +308,12 @@ export default function AttendanceUploadPage() {
             <button
               onClick={downloadTemplate}
               disabled={loadingRefData}
-              className="h-10 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-900 transition flex items-center gap-1.5"
+              className="h-11 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-40 hover:bg-slate-900 transition flex items-center gap-1.5"
             >
               <Download size={14} /> Download Template — {monthLabel(month)}
             </button>
 
-            <label className="h-10 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition flex items-center gap-1.5 cursor-pointer">
+            <label className="h-11 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition flex items-center gap-1.5 cursor-pointer">
               <Upload size={14} /> {parsing ? "Parsing..." : "Upload Filled Template"}
               <input type="file" accept=".csv" onChange={handleFileSelect} className="hidden" disabled={parsing} />
             </label>
@@ -370,7 +371,22 @@ export default function AttendanceUploadPage() {
           {(errors.length > 0 || warnings.length > 0) && (
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2 overflow-x-auto">
               <p className="text-sm font-bold text-slate-800">Details</p>
-              <table className="w-full text-xs">
+              <MobileCardList testId="upload-details-cards">
+                {[...errors.map((e) => ({ ...e, kind: "error" as const })), ...warnings.map((w) => ({ ...w, kind: "warning" as const }))].map((row, i) => (
+                  <MobileCard
+                    key={i}
+                    title={row.employeeCode || "—"}
+                    subtitle={row.date || "—"}
+                    chip={
+                      <span className={`inline-flex rounded-full px-2.5 py-1 text-[12px] font-bold ${row.kind === "error" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>
+                        {row.kind === "error" ? "Error" : "Warning"}
+                      </span>
+                    }
+                    fields={[["Issue", <span key="m" className={row.kind === "error" ? "text-red-600" : "text-amber-600"}>{row.message}</span>]]}
+                  />
+                ))}
+              </MobileCardList>
+              <table className="hidden md:table w-full text-xs">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-wide text-slate-400 font-bold">
                     <th className="py-1.5 pr-3">Employee Code</th>
@@ -395,11 +411,11 @@ export default function AttendanceUploadPage() {
             <button
               onClick={handleConfirmImport}
               disabled={importing || errors.length > 0}
-              className="h-10 px-5 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
+              className="h-11 px-5 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 hover:bg-emerald-700 transition"
             >
               {importing ? "Importing..." : "Confirm & Import"}
             </button>
-            <button onClick={resetWizard} disabled={importing} className="h-10 px-4 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200 transition">
+            <button onClick={resetWizard} disabled={importing} className="h-11 px-4 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200 transition">
               Start Over
             </button>
           </div>
@@ -426,10 +442,10 @@ export default function AttendanceUploadPage() {
             </div>
           )}
           <div className="flex flex-wrap gap-2.5">
-            <Link href="/payroll/salary" className="h-10 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900 transition flex items-center">
+            <Link href="/payroll/salary" className="h-11 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900 transition flex items-center">
               Go to Salary Page
             </Link>
-            <button onClick={resetWizard} className="h-10 px-4 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200 transition">
+            <button onClick={resetWizard} className="h-11 px-4 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200 transition">
               Upload Another Month
             </button>
           </div>

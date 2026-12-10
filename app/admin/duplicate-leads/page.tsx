@@ -13,6 +13,7 @@ import toast from "react-hot-toast";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PageHeader from "@/components/PageHeader";
+import { MobileCard, MobileCardList } from "@/components/MobileCards";
 import { LEAD_STATUS_DISPLAY } from "@/lib/leadStatusDisplay";
 import { LeadStatus } from "@/lib/getValidNextLeadStatuses";
 
@@ -119,7 +120,7 @@ export default function DuplicateLeadsPage() {
             const blocked = group.rows.filter((r) => !r.suggested_keep && r.blocked_reason);
             return (
               <div key={group.group_key} className="bg-white rounded-2xl border border-slate-100 shadow-sm">
-                <button onClick={() => toggle(group.group_key)} className="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-left">
+                <button onClick={() => toggle(group.group_key)} className="w-full min-h-11 flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-left">
                   <span className="text-sm font-bold text-slate-800">
                     •••••• {group.mobile_last4} · {group.project || "No project"}
                   </span>
@@ -130,7 +131,29 @@ export default function DuplicateLeadsPage() {
 
                 {open && (
                   <div className="border-t border-slate-100 px-4 py-3 space-y-3">
-                    <div className="overflow-x-auto">
+                    <MobileCardList testId="duplicate-rows-cards">
+                      {group.rows.map((r) => (
+                        <MobileCard
+                          key={r.lead_id}
+                          title={<span className="font-mono">{r.id8}</span>}
+                          subtitle={
+                            <>
+                              {LEAD_STATUS_DISPLAY[r.status]?.label || r.status}
+                              {r.board_stage && r.board_stage !== "LEADS" ? ` · ${r.board_stage.replace("_", " ").toLowerCase()}` : ""}
+                            </>
+                          }
+                          chip={
+                            r.suggested_keep ? (
+                              <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-emerald-700">Keep</span>
+                            ) : (
+                              <span className="inline-flex rounded-full bg-[#F3ECDA] px-2.5 py-1 text-[12px] font-bold text-slate-700">Junk (merged)</span>
+                            )
+                          }
+                          fields={[["Created", when(r.created_at)], ["Calls", r.calls], ["Notes", r.notes], ["Last activity", when(r.last_activity_at)]]}
+                        />
+                      ))}
+                    </MobileCardList>
+                    <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-xs">
                         <thead className="text-slate-500">
                           <tr className="text-left">
@@ -182,11 +205,11 @@ export default function DuplicateLeadsPage() {
                           </div>
                         )}
                         <div className="flex gap-2">
-                          <button onClick={() => runPreview(group)} disabled={busy} className="h-9 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-60">
+                          <button onClick={() => runPreview(group)} disabled={busy} className="h-11 px-4 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-60">
                             Preview
                           </button>
                           {preview && (
-                            <button onClick={() => confirmMerge(group)} disabled={busy} className="h-9 px-4 rounded-xl bg-red-700 text-white text-xs font-bold disabled:opacity-60">
+                            <button onClick={() => confirmMerge(group)} disabled={busy} className="h-11 px-4 rounded-xl bg-red-700 text-white text-xs font-bold disabled:opacity-60">
                               {busy ? <Loader2 size={14} className="animate-spin" /> : "Confirm merge"}
                             </button>
                           )}

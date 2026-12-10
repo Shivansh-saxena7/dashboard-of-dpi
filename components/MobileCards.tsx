@@ -25,7 +25,7 @@ export function MobileCard({ title, subtitle, chip, fields, actions, testId }: {
         {chip ? <div className="shrink-0">{chip}</div> : null}
       </div>
       {fields.length > 0 && (
-        <dl className="mt-3 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px]">
+        <dl className="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-[13px]">
           {fields.map(([label, value]) => (
             <div key={label} className="contents">
               <dt className="text-slate-500">{label}</dt>

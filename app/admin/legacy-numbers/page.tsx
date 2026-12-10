@@ -15,6 +15,7 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PageHeader from "@/components/PageHeader";
 import LegacyLookup from "@/components/LegacyLookup";
+import { MobileCard, MobileCardList } from "@/components/MobileCards";
 import {
   detectLegacyMobileColumn,
   isHeaderlessFirstRow,
@@ -242,7 +243,59 @@ export default function LegacyNumbersPage() {
         {parsing && <Loader2 size={16} className="animate-spin text-slate-400" />}
 
         {tabs.length > 0 && (
-          <div className="overflow-x-auto">
+          <MobileCardList testId="legacy-tabs-cards">
+            {tabs.map((tab, i) => {
+              const counts = built.perTab.get(tab.name);
+              const stats = legacyMobileColumnStats(dataRows(tab), tab.mobileCol);
+              const fixed = counts ? counts.normalized_spaces + counts.normalized_plus91 + counts.normalized_leading0 + counts.multiple : 0;
+              const bad = counts ? counts.bad + counts.blank : 0;
+              return (
+                <MobileCard
+                  key={tab.name + i}
+                  title={
+                    <label className="flex min-h-11 items-center gap-2">
+                      <input type="checkbox" className="h-5 w-5" checked={tab.include} onChange={(e) => updateTab(i, { include: e.target.checked })} />
+                      <span className={tab.include ? "" : "text-slate-400"}>{tab.name}</span>
+                    </label>
+                  }
+                  subtitle={`header row: ${tab.hasHeader ? "yes" : "no"} (auto)`}
+                  fields={[
+                    ["Rows", dataRows(tab).length],
+                    [
+                      "Mobile column",
+                      <span key="m" className="block">
+                        <select value={tab.mobileCol} disabled={!tab.include} onChange={(e) => updateTab(i, { mobileCol: Number(e.target.value) })} className={`${select} h-11 w-full`}>
+                          <option value={-1}>— none —</option>
+                          {Array.from({ length: tab.width }, (_, c) => <option key={c} value={c}>{colLabel(tab, c)}</option>)}
+                        </select>
+                        {tab.mobileCol >= 0 && (
+                          <span className={`block text-[11px] font-normal ${tab.mobileCol === tab.autoMobileCol ? "text-emerald-700" : "text-slate-500"}`}>
+                            {tab.mobileCol === tab.autoMobileCol ? "auto-picked ✓" : "manual"} · {Math.round(stats.fillRate * 100)}% filled · {Math.round(stats.phoneShare * 100)}% look like numbers
+                          </span>
+                        )}
+                      </span>
+                    ],
+                    [
+                      "Valid / fixed / bad",
+                      counts && tab.include ? (
+                        <span key="v" className="block">
+                          {counts.valid} / {fixed} / {bad}
+                          <span className="block text-[11px] font-normal text-slate-500">
+                            fixed = spaces {counts.normalized_spaces}, +91 {counts.normalized_plus91}, leading 0 {counts.normalized_leading0}, multiple {counts.multiple} · bad = blank {counts.blank}, wrong {counts.bad}
+                          </span>
+                        </span>
+                      ) : (
+                        "—"
+                      )
+                    ]
+                  ]}
+                />
+              );
+            })}
+          </MobileCardList>
+        )}
+        {tabs.length > 0 && (
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-slate-400">
@@ -315,9 +368,9 @@ export default function LegacyNumbersPage() {
               </div>
             )}
             <div className="flex gap-2">
-              <button onClick={runPreview} disabled={busy} className="h-10 px-4 rounded-xl bg-slate-800 text-white text-sm font-bold disabled:opacity-60">Preview</button>
+              <button onClick={runPreview} disabled={busy} className="h-11 px-4 rounded-xl bg-slate-800 text-white text-sm font-bold disabled:opacity-60">Preview</button>
               {preview && (
-                <button onClick={confirmSave} disabled={busy} className="h-10 px-4 rounded-xl bg-cyan-500 text-white text-sm font-bold disabled:opacity-60">
+                <button onClick={confirmSave} disabled={busy} className="h-11 px-4 rounded-xl bg-cyan-500 text-white text-sm font-bold disabled:opacity-60">
                   {busy ? <Loader2 size={14} className="animate-spin" /> : `Confirm ${mode === "REPLACE" ? "replace" : "add"}`}
                 </button>
               )}
@@ -334,7 +387,23 @@ export default function LegacyNumbersPage() {
         {batches.length === 0 ? (
           <p className="text-xs text-slate-400">No uploads yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <MobileCardList testId="legacy-uploads-cards">
+            {batches.map((b) => (
+              <MobileCard
+                key={b.id}
+                title={b.employee?.name || "—"}
+                subtitle={new Date(b.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                chip={<span className="inline-flex rounded-full bg-[#F3ECDA] px-2.5 py-1 text-[12px] font-bold text-slate-800">{b.mode}</span>}
+                fields={[
+                  ["File", b.source_file || "—"],
+                  ["Received / added / updated / removed / bad", `${b.rows_received} / ${b.rows_inserted} / ${b.rows_updated} / ${b.rows_removed} / ${b.rows_rejected}`],
+                  ["By", b.creator?.name || "—"]
+                ]}
+              />
+            ))}
+          </MobileCardList>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-slate-400">
@@ -360,6 +429,7 @@ export default function LegacyNumbersPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>

@@ -14,6 +14,7 @@ import toast from "react-hot-toast";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PageHeader from "@/components/PageHeader";
+import { MobileCard, MobileCardList } from "@/components/MobileCards";
 import ShiftOverridesSection from "@/components/ShiftOverridesSection";
 import { useWorkingCalendar } from "@/lib/useWorkingCalendar";
 import { formatPauseUntil } from "@/lib/workingCalendar";
@@ -381,7 +382,40 @@ export default function NonWorkingDaysPage() {
         {audit.length === 0 ? (
           <p className="text-xs text-slate-400">No changes yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <MobileCardList testId="nwd-audit-cards">
+            {audit.map((a) => (
+              <MobileCard
+                key={a.id}
+                title={a.action}
+                subtitle={`${istDateTime(a.acted_at)} · ${a.actor?.name || "—"}`}
+                fields={[
+                  [
+                    "Range",
+                    <span key="r" className="block">
+                      {a.after?.starts_at && a.after?.ends_at ? `${istDateTime(a.after.starts_at)} → ${formatPauseUntil(a.after.ends_at)}` : "—"}
+                      {a.note ? <span className="block font-normal text-slate-500">{a.note}</span> : null}
+                    </span>
+                  ],
+                  ["Working days", a.working_days ?? "—"],
+                  [
+                    "Leads moved / moved back (pause / SLA)",
+                    <span key="m" className="block">
+                      {a.affected_paused_leads ?? 0} / {a.affected_sla_leads ?? 0}
+                      {a.action === "CANCEL" && a.revert_summary && (
+                        <span className="block font-normal text-slate-500">
+                          {a.revert_summary.range_started
+                            ? "range had started — nothing moved back"
+                            : `moved back; skipped ${a.revert_summary.skip_touched} touched, ${a.revert_summary.skip_original_passed} passed, ${a.revert_summary.skip_value_changed} changed`}
+                        </span>
+                      )}
+                    </span>
+                  ]
+                ]}
+              />
+            ))}
+          </MobileCardList>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-slate-400">
@@ -419,6 +453,7 @@ export default function NonWorkingDaysPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>

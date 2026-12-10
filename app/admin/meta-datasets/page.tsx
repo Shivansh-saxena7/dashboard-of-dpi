@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 import { Loader2, Plus, KeyRound } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 import PageHeader from "@/components/PageHeader";
+import { MobileCard, MobileCardList } from "@/components/MobileCards";
 interface MetaDataset {
   id: string;
   label: string;
@@ -243,12 +244,12 @@ export default function MetaDatasetsPage() {
                       onChange={(e) => setRotateTokenValue(e.target.value)}
                       type="password"
                       placeholder="New Access Token"
-                      className="flex-1 h-10 rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm outline-none"
+                      className="flex-1 h-11 rounded-xl bg-slate-50 border border-slate-200 px-3 text-sm outline-none"
                     />
                     <button
                       onClick={() => rotateToken(d.id)}
                       disabled={rotating}
-                      className="h-10 px-4 rounded-xl text-xs font-semibold text-white bg-slate-800 disabled:opacity-60"
+                      className="h-11 px-4 rounded-xl text-xs font-semibold text-white bg-slate-800 disabled:opacity-60"
                     >
                       {rotating ? "Saving..." : "Save"}
                     </button>
@@ -270,7 +271,7 @@ export default function MetaDatasetsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs outline-none"
+            className="h-11 rounded-lg bg-slate-50 border border-slate-200 px-2 text-xs outline-none"
           >
             <option value="ALL">All</option>
             <option value="PENDING">Pending</option>
@@ -284,7 +285,23 @@ export default function MetaDatasetsPage() {
         ) : visibleLog.length === 0 ? (
           <p className="text-sm text-slate-400">No events yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <MobileCardList testId="meta-events-cards">
+            {visibleLog.map((row) => (
+              <MobileCard
+                key={row.id}
+                title={row.leads?.name || "—"}
+                subtitle={row.leads?.project || "—"}
+                chip={<span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${STATUS_PILL[row.status] || ""}`}>{row.status}</span>}
+                fields={[
+                  ["Tier", row.event_tier],
+                  ["When", new Date(row.sent_at || row.queued_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })],
+                  ...(row.status === "FAILED" ? ([["Detail", <span key="d" className="font-normal text-slate-600">{row.last_error}</span>]] as [string, ReactNode][]) : [])
+                ]}
+              />
+            ))}
+          </MobileCardList>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-400 uppercase tracking-wide">
@@ -318,6 +335,7 @@ export default function MetaDatasetsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </motion.div>
     </div>

@@ -7,10 +7,11 @@
 // Read-only. Deliberately shows no client name or mobile: lead id (short),
 // employee, timing and verification status only.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PageHeader from "@/components/PageHeader";
+import { MobileCard, MobileCardList } from "@/components/MobileCards";
 
 interface Row {
   leadId: string;
@@ -105,7 +106,13 @@ export default function PersonalVisitsReportPage() {
             {byEmployee.length === 0 ? (
               <p className="text-xs text-slate-400">No personal-lead visits within 72h.</p>
             ) : (
-              <table className="w-full text-xs">
+              <>
+              <MobileCardList testId="pv-employee-cards">
+                {byEmployee.map(([name, e]) => (
+                  <MobileCard key={name} title={name} fields={[["Within 24h", e.within24], ["Within 72h", e.within72], ["Pending verification", e.pending]]} />
+                ))}
+              </MobileCardList>
+              <table className="hidden md:table w-full text-xs">
                 <thead>
                   <tr className="text-left text-slate-400">
                     <th className="py-1.5 pr-3 font-semibold">Employee</th>
@@ -125,6 +132,7 @@ export default function PersonalVisitsReportPage() {
                   ))}
                 </tbody>
               </table>
+              </>
             )}
           </div>
 
@@ -133,7 +141,24 @@ export default function PersonalVisitsReportPage() {
             {rows.length === 0 ? (
               <p className="text-xs text-slate-400">None.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <MobileCardList testId="pv-visit-cards">
+                {rows.map((r) => (
+                  <MobileCard
+                    key={r.leadId + r.visitAt}
+                    title={<span className="font-mono">{r.leadId}</span>}
+                    subtitle={r.employee}
+                    chip={<span className="inline-flex rounded-full bg-[#F3ECDA] px-2.5 py-1 text-[12px] font-bold text-slate-800">{r.status}</span>}
+                    fields={[
+                      ["Lead created", istDateTime(r.createdAt)],
+                      ["Visit logged", istDateTime(r.visitAt)],
+                      ["Time to visit", <span key="g" className={r.hours < 2 ? "text-red-600" : r.hours <= 24 ? "text-amber-600" : "text-slate-600"}>{gap(r.hours)}</span>],
+                      ...(r.note ? ([["Note", <span key="n" className="font-normal text-slate-600">📝 {r.note}</span>]] as [string, ReactNode][]) : [])
+                    ]}
+                  />
+                ))}
+              </MobileCardList>
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-left text-slate-400">
@@ -162,6 +187,7 @@ export default function PersonalVisitsReportPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         </>
