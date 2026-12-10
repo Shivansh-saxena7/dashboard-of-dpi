@@ -17,6 +17,7 @@ import {
 import { downloadJourneyExcel } from "@/lib/perfJourneyExcel";
 import { reportClientError } from "@/lib/reportClientError";
 import type { usePerfJourney } from "@/lib/usePerfJourney";
+import ScrollHintRow from "@/components/ScrollHintRow";
 
 type Hook = ReturnType<typeof usePerfJourney>;
 const COUNTS: JourneyCountKey[] = ["leads", "positive", "missed", "not_counted", "won", "assist"];
@@ -197,11 +198,13 @@ export default function PerfJourney({ j, filterText, nameOf }: { j: Hook; filter
               <h2 id="lj-jr-h" className="text-base font-semibold text-slate-900">Lead journeys</h2>
               <span className="text-[13px] text-slate-600">Latest {nf(r.journeys.rows.length)} of {nf(r.journeys.total)} · owners in order</span>
             </div>
-            <div className="mt-2 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Show">
+            <ScrollHintRow fade="white" className="mt-2 pb-1">
+            <div className="flex shrink-0 gap-2" role="group" aria-label="Show">
               {VIEWS.filter((v) => v.v !== "all").map((v) => (
                 <button key={v.v} type="button" className={CHIP(false)} data-testid={`lj-view-${v.v}`} onClick={() => void j.openDrill(v.v, null, `${v.l} · Everyone`)}>{v.l}</button>
               ))}
             </div>
+            </ScrollHintRow>
             <JourneyList rows={r.journeys.rows} />
           </section>
         </>

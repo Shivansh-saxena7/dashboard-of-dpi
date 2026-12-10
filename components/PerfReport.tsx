@@ -17,6 +17,7 @@ import { Banner, BTN, CARD, CHIP, download, FOCUS, InfoButton, Pill, PRIMARY, Sh
 import { BatchesSection, GiveSheet, JourneySheet } from "@/components/PerfReassign";
 import PerfJourney from "@/components/PerfJourney";
 import { usePerfJourney } from "@/lib/usePerfJourney";
+import ScrollHintRow from "@/components/ScrollHintRow";
 
 const PRESETS: { key: Preset; label: string }[] = [
   { key: "today", label: "Today" }, { key: "last7", label: "Last 7 days" }, { key: "this_month", label: "This month" },
@@ -187,7 +188,9 @@ export default function PerfReport({ reassign = false }: { reassign?: boolean })
         </div>
       </header>
 
-      <div role="tablist" aria-label="Report view" className="flex gap-1 border-b border-slate-200" data-testid="perf-tabs">
+      {/* Admin UI fix 4: tabs and the date chips sit in ScrollHintRow (fade + 44px arrow when the row scrolls). */}
+      <ScrollHintRow className="border-b border-slate-200">
+      <div role="tablist" aria-label="Report view" className="flex shrink-0 gap-1" data-testid="perf-tabs">
         {(["report", "journey"] as const).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} data-testid={`perf-tab-${t}`} onClick={() => setTab(t)}
             className={`-mb-px min-h-11 border-b-[3px] px-4 text-[15px] font-semibold ${tab === t ? "border-blue-700 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900"} ${FOCUS}`}>
@@ -195,15 +198,18 @@ export default function PerfReport({ reassign = false }: { reassign?: boolean })
           </button>
         ))}
       </div>
+      </ScrollHintRow>
 
       <section className={`${CARD} space-y-3`} aria-label="Filters">
-        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Date range">
+        <ScrollHintRow fade="white" className="pb-1">
+        <div className="flex shrink-0 gap-2" role="group" aria-label="Date range">
           {PRESETS.map((p) => (
             <button key={p.key} type="button" aria-pressed={preset === p.key} data-testid={`perf-preset-${p.key}`} onClick={() => setPreset(p.key)} className={CHIP(preset === p.key)}>
               {p.label}{p.key === preset && p.key !== "custom" ? ` · ${rangeText(range.from, range.to)}` : ""}
             </button>
           ))}
         </div>
+        </ScrollHintRow>
         {preset === "custom" && (
           <div className="grid grid-cols-2 gap-3 sm:max-w-md">
             <label className="flex flex-col gap-1 text-[13px] font-semibold text-slate-700">
