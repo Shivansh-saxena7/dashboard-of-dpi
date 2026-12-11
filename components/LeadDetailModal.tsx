@@ -61,6 +61,17 @@ export function callNeedsResult(clickAt: string | null | undefined, outcomeAt: s
   return Number.isFinite(c) && (!outcomeAt || Date.parse(outcomeAt) < c);
 }
 
+// Note-only confirm (2026-12-11): a save with no status while the call still needs a result asks once first.
+export const NOTE_ONLY_CONFIRM = {
+  title: "Save note without a result?",
+  body: "This call still needs a result. If you save only the note, this lead will stay in 'Calls need a result'.",
+  choose: "Choose a result",
+  saveOnly: "Save note only"
+};
+export function needsNoteOnlyConfirm(status: string | null, note: string, reminderValue: string, clickAt: string | null | undefined, outcomeAt: string | null | undefined): boolean {
+  return !status && (note.trim() !== "" || reminderValue !== "") && callNeedsResult(clickAt, outcomeAt);
+}
+
 interface LeadNote {
   id: string;
   note: string;
@@ -99,6 +110,8 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
   // Result nudge (2026-12-09): soft and display only; saving is never blocked.
   const [clickAt, setClickAt] = useState<string | null>(lead.lastCallClickAt ?? null);
   const [resultAt, setResultAt] = useState<string | null>(lead.outcomeAt ?? null);
+  const [confirmNoteOnly, setConfirmNoteOnly] = useState(false);
+  const statusPickerRef = useRef<HTMLDivElement>(null);
   const [resultNudge, setResultNudge] = useState(false);
   // Call Quality "How did you talk?" (2026-10-29), sent with the status.
   const [contactMethod, setContactMethod] = useState<ContactMethod>("CRM_CALL");
@@ -249,6 +262,26 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
   const boardMovesDisabled = isTerminal || lead.boardStage === "BOOKING";
 
   submitRef.current = submitUpdate;
+
+  // The "Log Update" button: asks once when only a note / reminder is saved while the call still needs a result.
+  // Retries (kept draft, toast) call submitUpdate directly, so the question never comes twice.
+  function onLogUpdateClick() {
+    if (needsNoteOnlyConfirm(selectedStatus, noteText, reminderValue, clickAt, resultAt)) {
+      setConfirmNoteOnly(true);
+      return;
+    }
+    void submitUpdate();
+  }
+
+  function chooseResultInstead() {
+    setConfirmNoteOnly(false);
+    statusPickerRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }
+
+  function saveNoteOnly() {
+    setConfirmNoteOnly(false);
+    void submitUpdate();
+  }
 
   async function submitUpdate() {
     setSubmitting(true);
@@ -971,7 +1004,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
             <div className="rounded-2xl bg-white border border-slate-100 shadow-md p-5">
               <p className="text-sm font-bold text-slate-800 mb-3">Log Update</p>
 
-              <div className="flex flex-wrap gap-2 mb-4">
+              <div ref={statusPickerRef} className="flex flex-wrap gap-2 mb-4" data-testid="status-picker">
                 {validNextStatuses.map((status) => (
                   <button
                     key={status}
@@ -1023,13 +1056,43 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
               <motion.button
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.98 }}
-                disabled={submitting}
-                onClick={submitUpdate}
+                disabled={submitting || (confirmNoteOnly && !selectedStatus)}
+                onClick={onLogUpdateClick}
                 className="mt-4 w-full flex items-center justify-center gap-2 h-11 rounded-xl font-semibold text-slate-900 bg-gradient-to-r from-yellow-400 to-amber-500 shadow-[0_8px_20px_rgba(217,119,6,0.3)] disabled:opacity-60"
               >
                 {submitting ? <Loader2 className="animate-spin" size={16} /> : <Send size={15} />}
                 {submitting ? "Logging..." : "Log Update"}
               </motion.button>
+              {confirmNoteOnly && !selectedStatus && !submitting && (
+                <div
+                  role="alertdialog"
+                  aria-labelledby="note-only-title"
+                  aria-describedby="note-only-body"
+                  data-testid="note-only-confirm"
+                  className="mt-3 rounded-2xl border border-[#e6d9bb] bg-[linear-gradient(180deg,#FBF9F4_0%,#F3ECDA_100%)] p-3.5 shadow-[0_8px_20px_-12px_rgba(125,96,40,.25)]"
+                >
+                  <p id="note-only-title" className="text-[14px] font-bold text-[#1e293b]">{NOTE_ONLY_CONFIRM.title}</p>
+                  <p id="note-only-body" className="mt-1 text-[13px] leading-snug text-[#334155]">{NOTE_ONLY_CONFIRM.body}</p>
+                  <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={chooseResultInstead}
+                      data-testid="note-only-choose"
+                      className="h-11 rounded-xl bg-[#1e293b] px-3 text-[13px] font-bold text-white shadow-[inset_0_-2px_0_#D4AF37] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+                    >
+                      {NOTE_ONLY_CONFIRM.choose}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveNoteOnly}
+                      data-testid="note-only-save"
+                      className="h-11 rounded-xl border border-[#e6d9bb] bg-[#FFFDF8] px-3 text-[13px] font-bold text-[#7d6028] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+                    >
+                      {NOTE_ONLY_CONFIRM.saveOnly}
+                    </button>
+                  </div>
+                </div>
+              )}
               {resultNudge && !submitting && (
                 <p role="status" data-testid="result-nudge" className="mt-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[13px] font-semibold text-amber-800">
                   {RESULT_NUDGE}

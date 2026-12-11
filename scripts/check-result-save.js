@@ -158,6 +158,27 @@ function run(sends, checks, options = {}) {
     if (!gone.includes(need)) problems.push(`components/DataDetailModal.tsx: a lead gone while open must ${need}`);
   eq("taken while open message", rs.LEAD_TAKEN_WHILE_OPEN_MESSAGE, "This lead has been reassigned to someone else, so it was closed.");
 
+  // Note-only confirm (2026-12-11): asks once before a note / reminder-only save while the call still needs a result
+  // (same callNeedsResult rule); "Save note only" runs the unchanged submitUpdate; retries never ask again.
+  {
+    const m = fs.readFileSync(path.join(__dirname, "..", "components/LeadDetailModal.tsx"), "utf8");
+    const need = [
+      'title: "Save note without a result?"',
+      `body: "This call still needs a result. If you save only the note, this lead will stay in 'Calls need a result'."`,
+      'choose: "Choose a result"',
+      'saveOnly: "Save note only"',
+      'return !status && (note.trim() !== "" || reminderValue !== "") && callNeedsResult(clickAt, outcomeAt);',
+      "if (needsNoteOnlyConfirm(selectedStatus, noteText, reminderValue, clickAt, resultAt)) {",
+      "onClick={onLogUpdateClick}",
+      "submitRef.current = submitUpdate;",
+      'export const RESULT_NUDGE = "This call still needs a result. Choose one to finish.";'
+    ];
+    for (const n of need) if (!m.includes(n)) problems.push("note-only confirm: missing " + n.slice(0, 70));
+    const save = m.slice(m.indexOf("function saveNoteOnly()"), m.indexOf("function saveNoteOnly()") + 160);
+    if (!save.includes("void submitUpdate();")) problems.push("note-only confirm: Save note only must run the unchanged submitUpdate");
+    if ((m.match(/onClick=\{onLogUpdateClick\}/g) || []).length !== 1) problems.push("note-only confirm: only the Log Update button asks");
+    if (/purple|violet|indigo|dark:/i.test(m.slice(m.indexOf('data-testid="note-only-confirm"') - 400, m.indexOf('data-testid="note-only-save"') + 400))) problems.push("note-only confirm: theme");
+  }
   if (problems.length) {
     console.error("check-result-save: FAILED");
     for (const p of problems) console.error("  " + p);

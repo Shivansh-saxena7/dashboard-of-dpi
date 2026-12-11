@@ -103,6 +103,8 @@ test("Leads: note only after a call with no result -> saved, then a gentle 'need
   await openLead(page, "/leads", "lead-41", "Test Lead 41");
   await page.getByPlaceholder("Add a note (optional)...").fill("Asked to call back later");
   await page.getByRole("button", { name: /Log Update/ }).click();
+  // 2026-12-11: the note-only confirm comes first; "Save note only" saves exactly as before.
+  await page.getByTestId("note-only-save").click();
   await expect(page.getByText("Update logged.")).toBeVisible();
   expect(savesFor("lead-41")).toBe(1);
   expect(state.updates.find((u) => u.p_lead_id === "lead-41")!.p_new_status).toBeNull();
