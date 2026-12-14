@@ -6,6 +6,8 @@ import AppToaster from "@/components/AppToaster";
 import UpdateAvailableBanner from "@/components/UpdateAvailableBanner";
 import GlobalErrorReporter from "@/components/GlobalErrorReporter";
 import SessionExpiredGate from "@/components/SessionExpiredGate";
+import AppIntro from "@/components/AppIntro";
+import { APP_INTRO_BOOT, APP_INTRO_COVER_CSS } from "@/lib/appIntro";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -82,7 +84,14 @@ export default function RootLayout({
   <html
     lang="en"
     className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    suppressHydrationWarning
   >
+  {/* App intro (2026-12-14): decides before the first paint whether today's once-a-day intro plays (lib/appIntro.ts).
+      suppressHydrationWarning: the boot script may add data-dpi-intro to <html> before React hydrates. */}
+  <head>
+    <style>{APP_INTRO_COVER_CSS}</style>
+    <script dangerouslySetInnerHTML={{ __html: APP_INTRO_BOOT }} />
+  </head>
   <body className="min-h-full flex flex-col overflow-x-hidden" style={{ colorScheme: "light" }}>
 
       <AppBackdrop />
@@ -94,6 +103,8 @@ export default function RootLayout({
       <GlobalErrorReporter />
 
       <AppToaster />
+
+      <AppIntro />
 
     </body>
   </html>

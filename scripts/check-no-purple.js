@@ -4,8 +4,8 @@
 const fs = require("fs");
 const path = require("path");
 
-const ROOTS = ["app", "components", "lib"];
-const EXT = /\.(tsx?|jsx?|css)$/;
+const ROOTS = ["app", "components", "lib", "public/intro"];
+const EXT = /\.(tsx?|jsx?|css|html|svg)$/;
 const PATTERNS = [
   /\b(?:[a-z-]+:)*(?:bg|text|border|from|to|via|ring|accent|fill|stroke|divide|outline|placeholder|decoration|shadow|caret)-(?:purple|violet|indigo|fuchsia)-\d{2,3}\b/g,
   /#(?:7c3aed|8b5cf6|6d28d9|a855f7|9333ea|6366f1|4f46e5|4338ca|a78bfa|c4b5fd|ede9fe|f5f3ff|e0e7ff|eef2ff|818cf8|c084fc|d946ef|5b21b6|7e22ce|c026d3|e879f9)\b/gi,
