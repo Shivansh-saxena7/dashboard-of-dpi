@@ -56,8 +56,13 @@ const layout = read("app/layout.tsx");
 for (const need of ['import AppIntro from "@/components/AppIntro";', "<AppIntro />", "__html: APP_INTRO_BOOT", "{APP_INTRO_COVER_CSS}", "suppressHydrationWarning"])
   if (!layout.includes(need)) problems.push("app/layout.tsx: missing " + need);
 const lib = read("lib/appIntro.ts");
-for (const need of ["INTRO_HARD_CAP_MS = 10_000", "catch(() => finish())", 'skip.textContent = "Skip"', "isLowEndDevice(nav.deviceMemory, nav.hardwareConcurrency)", "prefers-reduced-motion: reduce"])
+for (const need of ["INTRO_HARD_CAP_MS = 10_000", "catch(() => finish())", 'skip.textContent = "Skip"', "isLowEndDevice(nav.deviceMemory, nav.hardwareConcurrency)", "prefers-reduced-motion: reduce", "INTRO_COVER_FADE_MS = 400", 'root.setAttribute(INTRO_ATTR, "2")'])
   if (!lib.includes(need)) problems.push("lib/appIntro.ts: missing " + need);
+
+// Flash fix: the cover is cream, sits just under the overlay, and has a fading "2" state.
+if (!/body::after\{[^}]*background:#fffdf7/.test(A.APP_INTRO_COVER_CSS)) problems.push("cover must be the intro cream #fffdf7");
+if (!A.APP_INTRO_COVER_CSS.includes('="2"] body::after{opacity:0')) problems.push("cover needs the fading state 2");
+if (!A.APP_INTRO_BOOT.includes('setAttribute("data-dpi-intro","2")')) problems.push("boot safety timer must fade the cover, not cut it");
 
 // Static assets: present, demo-only parts left out, no web-font fetch, no dark mode, 44px Skip, size budget.
 const css = read("public/intro/app-loader.css");

@@ -24,6 +24,9 @@ export const INTRO_FADE_MS = 900;
 export const INTRO_REDUCED_EXIT_AT_MS = 600;
 export const INTRO_SKIP_AFTER_MS = 1_200;
 export const INTRO_LOAD_TIMEOUT_MS = 3_000;
+// Cover fade (2026-12-14 flash fix): when the cover goes without the overlay (load error/timeout, boot safety timer)
+// it fades out instead of vanishing in one frame.
+export const INTRO_COVER_FADE_MS = 400;
 
 // Today in IST as YYYY-MM-DD, whatever the device timezone.
 export function istDayKey(nowMs: number): string {
@@ -41,9 +44,11 @@ export function isLowEndDevice(deviceMemory: number | undefined, cores: number |
   return (typeof deviceMemory === "number" && deviceMemory <= 2) || (typeof cores === "number" && cores <= 4);
 }
 
-export const APP_INTRO_COVER_CSS = `html[${INTRO_ATTR}="1"] body::after{content:"";position:fixed;inset:0;z-index:2147482999;background:#fffdf7}`;
+// "1" = solid cream cover (blocks taps); "2" = the same cover fading out, then the attribute is removed. No attribute
+// (every later open the same day) = no cover at all, so the app shows at once.
+export const APP_INTRO_COVER_CSS = `html[${INTRO_ATTR}] body::after{content:"";position:fixed;inset:0;z-index:2147482999;background:#fffdf7;transition:opacity ${INTRO_COVER_FADE_MS}ms ease}html[${INTRO_ATTR}="2"] body::after{opacity:0;pointer-events:none}`;
 
-export const APP_INTRO_BOOT = `(function(){try{var d=document.documentElement,ls=window.localStorage;var t=new Date(Date.now()+19800000).toISOString().slice(0,10);if(ls.getItem("${INTRO_DAY_KEY}")===t)return;if(navigator.webdriver&&ls.getItem("${INTRO_TEST_KEY}")!=="1")return;ls.setItem("${INTRO_DAY_KEY}",t);d.setAttribute("${INTRO_ATTR}","1");setTimeout(function(){d.removeAttribute("${INTRO_ATTR}")},${INTRO_HARD_CAP_MS});}catch(e){}})();`;
+export const APP_INTRO_BOOT = `(function(){try{var d=document.documentElement,ls=window.localStorage;var t=new Date(Date.now()+19800000).toISOString().slice(0,10);if(ls.getItem("${INTRO_DAY_KEY}")===t)return;if(navigator.webdriver&&ls.getItem("${INTRO_TEST_KEY}")!=="1")return;ls.setItem("${INTRO_DAY_KEY}",t);d.setAttribute("${INTRO_ATTR}","1");setTimeout(function(){if(d.getAttribute("${INTRO_ATTR}")!=="1")return;d.setAttribute("${INTRO_ATTR}","2");setTimeout(function(){d.removeAttribute("${INTRO_ATTR}")},${INTRO_COVER_FADE_MS})},${INTRO_HARD_CAP_MS});}catch(e){}})();`;
 
 let started = false;
 
@@ -73,9 +78,18 @@ export function startAppIntro(): void {
     } catch {
       /* nothing left to undo */
     }
+    const hadOverlay = el !== null;
     el = null;
     link = null;
-    root.removeAttribute(INTRO_ATTR);
+    if (hadOverlay || root.getAttribute(INTRO_ATTR) !== "1") {
+      root.removeAttribute(INTRO_ATTR);
+      return;
+    }
+    // The overlay never came (load error/timeout): fade the cream cover out instead of a one-frame jump to the page.
+    root.setAttribute(INTRO_ATTR, "2");
+    window.setTimeout(() => {
+      if (root.getAttribute(INTRO_ATTR) === "2") root.removeAttribute(INTRO_ATTR);
+    }, INTRO_COVER_FADE_MS);
   };
   function exit() {
     if (done) return;
