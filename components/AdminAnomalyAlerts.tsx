@@ -48,7 +48,15 @@ export default function AdminAnomalyAlerts() {
         .in("type", ANOMALY_TYPES)
         .eq("is_read", false)
         .limit(100);
-      if (!cancelled) setUnreadIds((unread || []).map((n) => n.id));
+      // Left the admin panel while this was loading: subscribing now would leave a channel nobody removes, and the next
+      // visit would fail on it ("cannot add `postgres_changes` callbacks ... after `subscribe()`").
+      if (cancelled) return;
+      setUnreadIds((unread || []).map((n) => n.id));
+
+      // Same guard as components/Header.tsx: never reuse a channel of this name that is still being removed.
+      const existing = supabase.getChannels().find((ch) => ch.topic === `realtime:admin-anomalies-${employee.id}`);
+      if (existing) await supabase.removeChannel(existing);
+      if (cancelled) return;
 
       channel = supabase
         .channel(`admin-anomalies-${employee.id}`)
