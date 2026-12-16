@@ -66,8 +66,9 @@ const page = read("app/page.tsx");
 if (!/showNewHome && employee\?\.id \? \(\s*<EmployeeHomeGate[\s\S]*?\) : \(\s*<PostsTrackingView/.test(page)) problems.push("app/page.tsx: flag off must render the old PostsTrackingView (flag on: EmployeeHomeGate)");
 if (!/useEmployeeHomeMode\(employee\?\.id\)/.test(page)) problems.push("app/page.tsx must decide the Home with useEmployeeHomeMode");
 if (/lead_engine_settings/.test(page)) problems.push("app/page.tsx: the login check must not wait for lead_engine_settings (old Home renders at once)");
+// 2026-12-14 user-approved: remember Home flag in localStorage to avoid old-Home flash
 const mode = read("lib/useEmployeeHomeMode.ts");
-if (!/HOME_MODE_TIMEOUT_MS = 2000/.test(mode) || !/sessionStorage/.test(mode) || !/homeModeAllows\(/.test(mode)) problems.push("lib/useEmployeeHomeMode.ts: 2 s timeout, remembered per tab, decided by homeModeAllows");
+if (!/HOME_MODE_TIMEOUT_MS = 2000/.test(mode) || !/sessionStorage/.test(mode) || !/localStorage/.test(mode) || !/homeModeAllows\(/.test(mode)) problems.push("lib/useEmployeeHomeMode.ts: 2 s timeout, remembered per tab and on the device, decided by homeModeAllows");
 for (const f of ["components/EmployeeHomeP1.tsx", "lib/useEmployeeHome.ts", "lib/employeeHome.ts", "lib/useEmployeeHomeMode.ts"]) {
   const s = read(f);
   if (/setInterval\(/.test(s)) problems.push(`${f}: no interval polling on Home`);
@@ -290,7 +291,7 @@ if (/\b(insert|update|delete|alter|drop|create|grant|revoke|truncate)\b/i.test(l
   const hash = (text) => crypto.createHash("sha256").update(text.replace(/\r\n/g, "\n")).digest("hex").slice(0, 16);
   const sha = (p) => hash(read(p));
   // The previous Home and its data code stay byte for byte (v3 only reads through them).
-  const same = { "components/EmployeeHomeP1.tsx": "c5c4767eb86c4fad", "lib/employeeHome.ts": "29e115c972de8702", "lib/useEmployeeHomeMode.ts": "99bfca5402deb202",
+  const same = { "components/EmployeeHomeP1.tsx": "c5c4767eb86c4fad", "lib/employeeHome.ts": "29e115c972de8702", "lib/useEmployeeHomeMode.ts": "bc3f496deaec3df7", // 2026-12-14 user-approved: remember Home flag in localStorage to avoid old-Home flash
     "lib/todayReminders.ts": "c12c3440faf80ad1", "lib/useLastLog.ts": "103e2e391f621694", "components/PostsTrackingView.tsx": "fa2be7f16115df37" };
   for (const [p, h] of Object.entries(same)) if (sha(p) !== h) problems.push(p + ": must stay byte for byte (Home v3 is additive)");
   // Two owner-approved additive changes: with the additive part taken out, each file is byte for byte the old one.
