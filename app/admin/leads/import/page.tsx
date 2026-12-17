@@ -13,6 +13,8 @@ import { fetchAllRows } from "@/lib/fetchAllRows";
 import DeleteModal from "../../components/DeleteModal";
 
 import PageHeader from "@/components/PageHeader";
+import { FB_CHIP, LABEL_TEXT } from "@/components/leadCardSkin";
+import { knownExcluded, readLastExcluded, saveLastExcluded } from "@/lib/importExclusionMemory";
 const NEW_SOURCE_SENTINEL = "__new__";
 
 type WizardStep = "UPLOAD" | "MAP" | "PREVIEW" | "RESULT";
@@ -115,11 +117,12 @@ export default function ImportLeadsPage() {
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
   const [targetTeamId, setTargetTeamId] = useState("");
 
-  // One-time, this-import-only exclusion from the round-robin pool —
-  // never persisted as a setting, reset on every new import (see
-  // startNewImport). Only meaningful in AUTO mode; TEAM mode already
-  // bypasses round robin entirely so there's nothing to exclude from.
+  // Exclusion from the round-robin pool for this import. Only meaningful in AUTO mode; TEAM mode already bypasses
+  // round robin entirely so there's nothing to exclude from. 2026-12-17 (user-approved): the list used by the last
+  // successful LEAD/AUTO import is remembered in this browser for this login (lib/importExclusionMemory.ts) and
+  // pre-ticked next time with an "Excluded last time" note; the admin can untick anyone. Never a DB setting.
   const [excludedEmployeeIds, setExcludedEmployeeIds] = useState<string[]>([]);
+  const [lastExcludedIds, setLastExcludedIds] = useState<string[]>([]);
 
   // Leads vs Data (V2_MASTER_BLUEPRINT's newer distinction) — this
   // toggle governs everything else in the Assignment section below.
@@ -149,7 +152,19 @@ export default function ImportLeadsPage() {
     loadTeams();
     loadProjectRules();
     loadProjectExclusions();
+    loadExclusionMemory();
   }, []);
+
+  async function loadExclusionMemory() {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const last = readLastExcluded(session?.user?.id);
+      setLastExcludedIds(last);
+      if (last.length > 0) setExcludedEmployeeIds((prev) => (prev.length === 0 ? last : prev));
+    } catch {
+      // No memory: same as before (nobody pre-ticked).
+    }
+  }
 
   async function loadTeams() {
     const { data } = await supabase.from("teams").select("id, name").order("name");
@@ -689,6 +704,10 @@ export default function ImportLeadsPage() {
         return;
       }
 
+      if (leadType === "LEAD" && assignMode === "AUTO" && saveLastExcluded(session.user?.id, excludedEmployeeIds)) {
+        setLastExcludedIds(excludedEmployeeIds);
+      }
+
       setResult(data);
       setStep("RESULT");
       loadBatches();
@@ -732,7 +751,7 @@ export default function ImportLeadsPage() {
     setConfirmZeroEligible(false);
     setAssignMode("AUTO");
     setTargetTeamId("");
-    setExcludedEmployeeIds([]);
+    setExcludedEmployeeIds(lastExcludedIds);
     setLeadType("LEAD");
     setManualEmployeeIds([]);
   }
@@ -942,7 +961,23 @@ export default function ImportLeadsPage() {
                           </button>
                         )}
                       </div>
-                      <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
+                      {knownExcluded(lastExcludedIds, employeeNames).length > 0 && (
+                        <div
+                          className="mb-2 rounded-[12px] border border-[#e6d9bb] bg-[#FBF9F4] px-3 py-2"
+                          data-testid="import-excluded-last-time"
+                        >
+                          <p className="text-[12px] font-bold" style={{ color: LABEL_TEXT }}>Excluded last time:</p>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {knownExcluded(lastExcludedIds, employeeNames).map((id) => (
+                              <span key={id} className={FB_CHIP}>{employeeNames.get(id)}</span>
+                            ))}
+                          </div>
+                          <p className="mt-1 text-[11.5px]" style={{ color: LABEL_TEXT }}>
+                            Already ticked below. Tap a name to include them in this import.
+                          </p>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
                         {employeeNames.size === 0 ? (
                           <p className="text-[11px] text-slate-400">No employees found.</p>
                         ) : (
@@ -955,7 +990,9 @@ export default function ImportLeadsPage() {
                                   key={id}
                                   type="button"
                                   onClick={() => toggleExcludedEmployee(id)}
-                                  className={`h-7 px-2.5 rounded-full text-[11px] font-semibold border transition ${
+                                  data-testid="import-exclude-chip"
+                                  aria-pressed={isExcluded}
+                                  className={`min-h-11 inline-flex items-center px-3 rounded-full text-[12px] font-semibold border transition ${
                                     isExcluded
                                       ? "bg-red-50 border-red-200 text-red-600 line-through"
                                       : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
@@ -968,7 +1005,7 @@ export default function ImportLeadsPage() {
                         )}
                       </div>
                       <p className="text-[11px] text-slate-400 mt-1.5">
-                        Skipped for THIS import only — round robin returns to normal next time. Doesn't affect leads for a project with a fixed employee (Project Rules).
+                        Skipped for this import. This browser remembers the list for your next import, and you can untick anyone. Doesn't affect leads for a project with a fixed employee (Project Rules).
                       </p>
                     </div>
                   </>
