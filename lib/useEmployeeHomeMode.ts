@@ -6,6 +6,9 @@
 //     remembered, so a slow or failed read is tried again on the next visit.
 //   * Remembered "on" shows the new Home straight away on the next visit. Turning the flag off reaches every open tab
 //     within 30 minutes, and at once on a new tab or app start.
+//   * 2026-12-14 (user-approved, no old-Home flash): the last real answer is also kept per employee in localStorage. A
+//     fresh app open shows that Home in its first frame, still reads the flag in the background, and follows the new
+//     answer. Nothing stored, or storage blocked = as before.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { homeModeAllows } from "@/lib/employeeHome";
@@ -19,7 +22,21 @@ export function rememberedHomeMode(employeeId: string | null | undefined): boole
   return employeeId ? readRemembered(employeeId) === true : false;
 }
 
+// This tab's answer if it is fresh; otherwise the last answer on this device (a fresh app open).
 function readRemembered(employeeId: string): boolean | null {
+  return readTab(employeeId) ?? readDevice(employeeId);
+}
+
+function readDevice(employeeId: string): boolean | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY + employeeId) || "null") as { on?: unknown } | null;
+    return typeof saved?.on === "boolean" ? saved.on : null;
+  } catch {
+    return null;
+  }
+}
+
+function readTab(employeeId: string): boolean | null {
   try {
     const raw = sessionStorage.getItem(KEY + employeeId);
     if (!raw) return null;
@@ -37,6 +54,11 @@ function remember(employeeId: string, on: boolean) {
   } catch {
     // ignore: a private window simply asks again next time
   }
+  try {
+    localStorage.setItem(KEY + employeeId, JSON.stringify({ on }));
+  } catch {
+    // ignore: the next app open starts as before
+  }
 }
 
 export function useEmployeeHomeMode(employeeId: string | null | undefined): boolean {
@@ -44,14 +66,19 @@ export function useEmployeeHomeMode(employeeId: string | null | undefined): bool
 
   useEffect(() => {
     if (!employeeId) return;
-    const saved = readRemembered(employeeId);
+    const saved = readTab(employeeId);
     if (saved !== null) {
       setOn(saved);
       return;
     }
+    // Late answer: ignored when nothing was remembered (the old Home stays, as before), but followed when a remembered
+    // answer is on screen, so a changed flag still arrives on a slow network.
+    const device = readDevice(employeeId);
+    const fromDevice = device !== null;
+    if (device !== null) setOn(device); // so a different answer below always re-renders
     let done = false;
     const timer = setTimeout(() => {
-      done = true;
+      if (!fromDevice) done = true;
     }, HOME_MODE_TIMEOUT_MS);
     Promise.resolve(supabase.from("lead_engine_settings").select("*").eq("id", 1).maybeSingle()).then(
       ({ data, error }) => {

@@ -109,7 +109,8 @@ for (const [name, src] of [["useAdminHome", hook], ["AdminHomeA1", ui], ["useAdm
 const fromCalls = (hook.match(/\.from\("/g) || []).length;
 const limits = (hook.match(/\.limit\(/g) || []).length;
 if (fromCalls !== limits) problems.push(`useAdminHome: every read bounded (${fromCalls} reads, ${limits} limits)`);
-if (!has(mode, "ADMIN_MODE_TIMEOUT_MS = 2000") || !has(mode, "sessionStorage") || !has(mode, 'role === "admin" || role === "super_admin"')) problems.push("useAdminHomeMode: 2 s timeout, remembered per tab, admins only");
+// 2026-12-14 user-approved: remember Home flag in localStorage to avoid old-Home flash
+if (!has(mode, "ADMIN_MODE_TIMEOUT_MS = 2000") || !has(mode, "sessionStorage") || !has(mode, "localStorage") || !has(mode, "saved.uid !== loggedInUid()") || !has(mode, 'role === "admin" || role === "super_admin"')) problems.push("useAdminHomeMode: 2 s timeout, remembered per tab and on the device for the same login only, admins only");
 
 // 6) A2 (2026-11-19): Today so far windows, team status (HR attendance's rule), call quality bands, workload.
 eq("today windows", ah.todayWindows(Date.parse("2026-11-19T06:30:00Z")), {
@@ -293,7 +294,8 @@ if (!shell.includes("aria-busy={busy}")) problems.push("Refresh: busy state");
     "components/AdminHomeA1.tsx": "3bd8a45c6e533058", "components/AdminTodayCards.tsx": "20fb4348b3b7902c", "components/AdminEngineCard.tsx": "95355c0a530146c0",
     "components/AdminSalesCards.tsx": "7f7a33ed8091bef0", "components/AdminHomeUi.tsx": "388f62f4c6e26528", "lib/useAdminHome.ts": "d3ab9ce7754ecbb0",
     "lib/useAdminToday.ts": "e8f6a0b9c4cfbd1b", "lib/useAdminEngine.ts": "81f782aa1da6cff8", "lib/useAdminSales.ts": "391d3416f2093746",
-    "lib/adminHome.ts": "72747eaa8e290c7d", "lib/useAdminHomeMode.ts": "0ed876338c5d1839", "components/AdminSocialDashboard.tsx": "06ae1d10b856c3bd"
+    "lib/adminHome.ts": "72747eaa8e290c7d", "lib/useAdminHomeMode.ts": "72d61bb55b58b66c", "components/AdminSocialDashboard.tsx": "06ae1d10b856c3bd"
+  // 2026-12-14 user-approved: remember Home flag in localStorage to avoid old-Home flash (lib/useAdminHomeMode.ts hash).
   // 2026-12-09 (admin UI fix 2, user-approved): hash updated for colour classes only (no purple); logic, text and layout untouched.
   };
   for (const [p, h] of Object.entries(same)) if (sha(p) !== h) problems.push(p + ": must stay byte for byte (Admin Home v3 is additive)");
