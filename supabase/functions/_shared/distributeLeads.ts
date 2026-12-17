@@ -1,11 +1,11 @@
 // @ts-nocheck
 
 import { calculateLeadAssignment } from "../../../lib/calculateLeadAssignment.ts";
-import { importFairMode, istMonthStartIso, pickFairEmployee, tallyFreshLeads } from "../../../lib/importFairAssignment.ts";
+import { fairReadFromIso, importFairMode, pickFairEmployee, tallyFreshLeads } from "../../../lib/importFairAssignment.ts";
 import { fetchAllRows } from "../../../lib/fetchAllRows.ts";
 import { logAnomaly } from "../../../lib/logAnomaly.ts";
 
-// Import fair order (2026-12-17): how long the one "fresh leads this month" read may take before the import falls back
+// Import fair order (2026-12-17): how long the one "fresh leads, last 7 IST days" read may take before the import falls back
 // to the old round robin (the import itself never waits longer than this for it, and never fails because of it).
 export const IMPORT_FAIR_COUNT_TIMEOUT_MS = 3000;
 
@@ -99,8 +99,9 @@ export async function fetchDistributionInputs(supabase) {
   };
 }
 
-// Import fair order (2026-12-17): decides the mode for ONE CSV import and reads this IST month's fresh CSV-import LEAD
-// assignments of the pool in one read (fetchAllRows pages only past 1000 rows). Kill switch, no deploy needed:
+// Import fair order (2026-12-17, v2): decides the mode for ONE CSV import and reads the pool's fresh CSV-import LEAD
+// assignments of the last FAIR_LAST_LOOKBACK_DAYS IST days in one read: today's count (remainder order) + the last time
+// (tie-break). About 25 rows a day; fetchAllRows pages only past 1000 rows. Kill switch, no deploy needed:
 // lead_engine_settings.import_fair_mode if that column exists, else the Edge Function secret IMPORT_FAIR_MODE;
 // missing/unknown = "off" (the old round robin, unchanged). Any error, timeout or bad answer -> "off" for this import
 // plus one anomaly row, so the import always completes the old way.
@@ -141,7 +142,7 @@ export async function prepareImportFairness(supabase, settings, poolEmployeeIds,
           .select("employee_id, assigned_at, leads!inner(lead_type, csv_import_batch_id)")
           .eq("assigned_by_type", "SYSTEM")
           .is("recycle_reason", null)
-          .gte("assigned_at", istMonthStartIso(nowMs))
+          .gte("assigned_at", fairReadFromIso(nowMs))
           .in("employee_id", ids)
           .eq("leads.lead_type", "LEAD")
           .not("leads.csv_import_batch_id", "is", null)
@@ -153,7 +154,7 @@ export async function prepareImportFairness(supabase, settings, poolEmployeeIds,
     clearTimeout(timer);
     if (!answer || answer.error) return await fallback(answer?.error?.message || "no answer");
     if (!Array.isArray(answer.data)) return await fallback("count read returned no rows array");
-    return { mode, tallies: tallyFreshLeads(answer.data) };
+    return { mode, tallies: tallyFreshLeads(answer.data, nowMs) };
   } catch (err) {
     return await fallback(String(err?.message || err));
   }

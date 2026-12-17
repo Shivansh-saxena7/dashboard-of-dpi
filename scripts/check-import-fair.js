@@ -37,14 +37,21 @@ eq("mode env", F.importFairMode(undefined, "shadow"), "shadow");
 eq("mode settings wins", F.importFairMode("off", "on"), "off");
 eq("mode junk", F.importFairMode("yes", "ON "), "on");
 eq("mode junk both", F.importFairMode("yes", "1"), "off");
-eq("IST month start", F.istMonthStartIso(Date.parse("2026-12-17T06:00:00Z")), "2026-11-30T18:30:00.000Z");
-eq("IST month start, 1st 00:10 IST", F.istMonthStartIso(Date.parse("2026-11-30T18:40:00Z")), "2026-11-30T18:30:00.000Z");
-eq("tally", Object.fromEntries(F.tallyFreshLeads([{ employee_id: "a", assigned_at: "2026-12-01T05:00:00Z" }, { employee_id: "a", assigned_at: "2026-12-03T05:00:00Z" }, { employee_id: null, assigned_at: null }])), { a: T(2, "2026-12-03T05:00:00Z") });
+const NOW = Date.parse("2026-12-17T06:00:00Z"); // 11:30 IST
+eq("IST day start", new Date(F.istDayStartMs(NOW)).toISOString(), "2026-12-16T18:30:00.000Z");
+eq("IST day start just after midnight IST", new Date(F.istDayStartMs(Date.parse("2026-12-16T18:31:00Z"))).toISOString(), "2026-12-16T18:30:00.000Z");
+eq("IST day start just before midnight IST", new Date(F.istDayStartMs(Date.parse("2026-12-16T18:29:00Z"))).toISOString(), "2026-12-15T18:30:00.000Z");
+eq("one read covers 7 IST days", F.fairReadFromIso(NOW), "2026-12-10T18:30:00.000Z");
+// Only today's rows count; the last time comes from the whole window.
+eq("tally: today counts, yesterday only sets the last time", Object.fromEntries(F.tallyFreshLeads([{ employee_id: "a", assigned_at: "2026-12-16T12:00:00Z" }, { employee_id: "a", assigned_at: "2026-12-17T04:00:00Z" }, { employee_id: "b", assigned_at: "2026-12-16T12:00:00Z" }, { employee_id: null, assigned_at: null }], NOW)), { a: T(1, "2026-12-17T04:00:00Z"), b: T(0, "2026-12-16T12:00:00Z") });
+// Day change: yesterday's 5 leads do not count at 00:01 IST today.
+eq("day change resets the count", F.tallyFreshLeads(Array.from({ length: 5 }, () => ({ employee_id: "a", assigned_at: "2026-12-16T18:20:00Z" })), Date.parse("2026-12-16T18:31:00Z")).get("a").count, 0);
 
 // 2) The rule: floor(N/P) each; the rest to the fewest this month; ties -> oldest last, then id.
 const ten = ["e01", "e02", "e03", "e04", "e05", "e06", "e07", "e08", "e09", "e10"];
 const seven = ten.slice(0, 7);
 eq("10 leads / 10 people", count(F.planFairImport(10, ten, new Map())), Object.fromEntries(ten.map((id) => [id, 1])));
+// month7 = TODAY's fresh counts (name kept from v1).
 const month7 = new Map([["e01", T(9, "2026-12-16T05:00:00Z")], ["e02", T(3, "2026-12-16T05:00:00Z")], ["e03", T(8, "2026-12-16T05:00:00Z")], ["e04", T(2, "2026-12-16T05:00:00Z")], ["e05", T(7, "2026-12-16T05:00:00Z")], ["e06", T(4, "2026-12-16T05:00:00Z")], ["e07", T(6, "2026-12-16T05:00:00Z")]]);
 eq("10 leads / 7 people", count(F.planFairImport(10, seven, month7)), { e01: 1, e02: 2, e03: 1, e04: 2, e05: 1, e06: 2, e07: 1 });
 eq("3 leads / 7 people", F.planFairImport(3, seven, month7).sort(), ["e02", "e04", "e06"]);
@@ -53,6 +60,26 @@ eq("tie -> oldest last fresh lead, then id", F.planFairImport(3, ["e01", "e02", 
 eq("nobody this month counts as oldest", F.planFairImport(1, ["e01", "e09"], new Map([["e01", T(0, null)], ["e09", T(0, null)]])), ["e01"]);
 eq("no fresh lead this month beats an old one", F.planFairImport(1, ["e01", "e09"], new Map([["e01", T(1, "2026-12-02T05:00:00Z")]])), ["e09"]);
 eq("empty pool", F.planFairImport(3, [], new Map()), []);
+// Someone already got 2 today: the left-over lead goes to the others.
+eq("got 2 today -> remainder to others", count(F.planFairImport(4, ["e01", "e02", "e03"], new Map([["e01", T(2, "2026-12-17T04:00:00Z")], ["e02", T(0, "2026-12-16T04:00:00Z")], ["e03", T(0, "2026-12-15T04:00:00Z")]]))), { e01: 1, e02: 1, e03: 2 });
+// New employee (no fresh lead this month, none in 7 days): with everyone at 0 today, no catch-up for a month of
+// nothing. Over a whole day of imports they end up level with the rest (they only win an exact tie, as the oldest).
+{
+  const tallies = new Map([["e01", T(0, "2026-12-16T09:00:00Z")], ["e02", T(0, "2026-12-16T10:00:00Z")], ["e03", T(0, "2026-12-16T11:00:00Z")], ["new", T(0, null)]]);
+  const day = [];
+  for (const n of [3, 5, 2, 6]) {
+    const got = F.planFairImport(n, ["e01", "e02", "e03", "new"], tallies);
+    for (const id of got) {
+      const t = tallies.get(id);
+      t.count += 1;
+      t.lastAtMs = Date.parse("2026-12-17T05:00:00Z") + day.length;
+      day.push(id);
+    }
+  }
+  const per = count(day);
+  eq("new employee: 16 leads over 4 people in a day = 4 each", per, { e01: 4, e02: 4, e03: 4, new: 4 });
+  eq("new employee: first import, exact tie -> oldest (never) first, no more than one", count(day.slice(0, 3)), { new: 1, e01: 1, e02: 1 });
+}
 
 // 3) The import path with a fake Supabase client.
 function fakeDb(opts = {}) {
@@ -92,7 +119,8 @@ const pool7 = seven.map((id) => ({ id }));
 const leads = (n, project = "P") => Array.from({ length: n }, (_, i) => ({ id: `L${String(i + 1).padStart(2, "0")}`, project }));
 const settings = { round_robin_pointer_employee_id: "e03", restricted_pool_pointer_employee_id: "e05" };
 const history = [];
-for (const [id, t] of month7) for (let i = 0; i < t.count; i++) history.push({ employee_id: id, assigned_at: "2026-12-16T05:00:00Z" });
+for (const [id, t] of month7) for (let i = 0; i < t.count; i++) history.push({ employee_id: id, assigned_at: "2026-12-17T04:00:00Z" });
+history.push({ employee_id: "e04", assigned_at: "2026-12-13T05:00:00Z" }); // older rows only set the last time
 const byEmp = (calls) => count(calls.map((c) => c.p_employee_id));
 const seq = (calls) => calls.map((c) => `${c.p_lead_id}>${c.p_employee_id}>${c.p_next_pointer_employee_id}`);
 const run = async (fair, opts = {}, n = 10, extra = {}) => {
