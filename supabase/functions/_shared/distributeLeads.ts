@@ -1,6 +1,13 @@
 // @ts-nocheck
 
 import { calculateLeadAssignment } from "../../../lib/calculateLeadAssignment.ts";
+import { importFairMode, istMonthStartIso, pickFairEmployee, tallyFreshLeads } from "../../../lib/importFairAssignment.ts";
+import { fetchAllRows } from "../../../lib/fetchAllRows.ts";
+import { logAnomaly } from "../../../lib/logAnomaly.ts";
+
+// Import fair order (2026-12-17): how long the one "fresh leads this month" read may take before the import falls back
+// to the old round robin (the import itself never waits longer than this for it, and never fails because of it).
+export const IMPORT_FAIR_COUNT_TIMEOUT_MS = 3000;
 
 // Shared by import-leads-csv and retry-lead-distribution — one
 // implementation of "given a settings/rules/eligible-employees
@@ -92,6 +99,77 @@ export async function fetchDistributionInputs(supabase) {
   };
 }
 
+// Import fair order (2026-12-17): decides the mode for ONE CSV import and reads this IST month's fresh CSV-import LEAD
+// assignments of the pool in one read (fetchAllRows pages only past 1000 rows). Kill switch, no deploy needed:
+// lead_engine_settings.import_fair_mode if that column exists, else the Edge Function secret IMPORT_FAIR_MODE;
+// missing/unknown = "off" (the old round robin, unchanged). Any error, timeout or bad answer -> "off" for this import
+// plus one anomaly row, so the import always completes the old way.
+export async function prepareImportFairness(supabase, settings, poolEmployeeIds, nowMs = Date.now()) {
+  let envValue = null;
+  try {
+    envValue = typeof Deno !== "undefined" ? Deno.env.get("IMPORT_FAIR_MODE") : null;
+  } catch (_) {
+    envValue = null;
+  }
+  const mode = importFairMode(settings?.import_fair_mode, envValue);
+  if (mode === "off") return { mode: "off" };
+  const ids = Array.from(new Set((poolEmployeeIds || []).filter(Boolean)));
+  if (ids.length === 0) return { mode, tallies: new Map() };
+  const fallback = async (reason) => {
+    await logAnomaly(supabase, {
+      source: "import_fair_fallback",
+      severity: "warning",
+      message: `Import fair order fell back to the old round robin: ${reason}`,
+      context: { mode, poolSize: ids.length },
+      layer: "EDGE"
+    });
+    return { mode: "off", fallback: reason };
+  };
+  try {
+    const ctrl = new AbortController();
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => {
+        ctrl.abort();
+        resolve({ data: null, error: { message: `count read timed out after ${IMPORT_FAIR_COUNT_TIMEOUT_MS} ms` } });
+      }, IMPORT_FAIR_COUNT_TIMEOUT_MS);
+    });
+    const read = fetchAllRows(
+      () =>
+        supabase
+          .from("lead_history")
+          .select("employee_id, assigned_at, leads!inner(lead_type, csv_import_batch_id)")
+          .eq("assigned_by_type", "SYSTEM")
+          .is("recycle_reason", null)
+          .gte("assigned_at", istMonthStartIso(nowMs))
+          .in("employee_id", ids)
+          .eq("leads.lead_type", "LEAD")
+          .not("leads.csv_import_batch_id", "is", null)
+          .order("id")
+          .abortSignal(ctrl.signal),
+      { verifyCount: false }
+    );
+    const answer = await Promise.race([read, timeout]);
+    clearTimeout(timer);
+    if (!answer || answer.error) return await fallback(answer?.error?.message || "no answer");
+    if (!Array.isArray(answer.data)) return await fallback("count read returned no rows array");
+    return { mode, tallies: tallyFreshLeads(answer.data) };
+  } catch (err) {
+    return await fallback(String(err?.message || err));
+  }
+}
+
+// Every employee the round robin could give THIS lead to (after project exclusions / allowlists), worked out with
+// calculateLeadAssignment itself (pointer set to each pool member in turn), so no filtering rule is copied here.
+function roundRobinCandidates(lead, projectRules, pool, projectPointers, projectExclusions, employeeAllowlists) {
+  const ids = new Set();
+  for (const e of pool) {
+    const r = calculateLeadAssignment(lead.project, projectRules || [], pool, e.id, { ...(projectPointers || {}) }, projectExclusions, employeeAllowlists, e.id);
+    if (r.reason === "ROUND_ROBIN" && r.assignedEmployeeId) ids.add(r.assignedEmployeeId);
+  }
+  return Array.from(ids);
+}
+
 // Callers own fetching the leads list and writing back whatever
 // batch/summary counters they track — this function only runs the
 // assign loop itself and returns what happened.
@@ -113,7 +191,8 @@ export async function fetchDistributionInputs(supabase) {
 // ends this batch pointing at a non-excluded employee, and the next
 // unrelated call (which won't pass excludedEmployeeIds) resumes fair
 // rotation across everyone automatically.
-export async function distributeLeadsBatch(supabase, leadsToDistribute, settings, projectRules, eligibleEmployees, projectPointers, excludedEmployeeIds = [], projectExclusions = [], employeeAllowlists = []) {
+// fair (2026-12-17, optional): the result of prepareImportFairness. null / "off" = exactly the old loop below.
+export async function distributeLeadsBatch(supabase, leadsToDistribute, settings, projectRules, eligibleEmployees, projectPointers, excludedEmployeeIds = [], projectExclusions = [], employeeAllowlists = [], fair = null) {
 
   const pool = excludedEmployeeIds && excludedEmployeeIds.length > 0
     ? eligibleEmployees.filter((e) => !excludedEmployeeIds.includes(e.id))
@@ -129,6 +208,12 @@ export async function distributeLeadsBatch(supabase, leadsToDistribute, settings
   const distributionSummary = {};
   let assignedCount = 0;
   const diagnostics = [];
+  // Import fair order: only ROUND_ROBIN leads; project-rule leads and the pointers' own logic are unchanged.
+  const fairMode = fair && (fair.mode === "on" || fair.mode === "shadow") && fair.tallies instanceof Map ? fair.mode : "off";
+  const fairBatch = new Map();
+  const fairSummary = {};
+  const fairIntended = new Map();
+  let fairStopped = null;
 
   for (const lead of leadsToDistribute) {
 
@@ -148,15 +233,40 @@ export async function distributeLeadsBatch(supabase, leadsToDistribute, settings
       continue;
     }
 
+    let assignTo = result.assignedEmployeeId;
+    let nextGlobal = result.nextGlobalPointerEmployeeId;
+    let nextRestricted = result.nextRestrictedPoolPointerEmployeeId;
+    let fairPick = null;
+    if (fairMode !== "off" && !fairStopped && result.reason === "ROUND_ROBIN") {
+      try {
+        fairPick = pickFairEmployee(roundRobinCandidates(lead, projectRules, pool, workingProjectPointers, projectExclusions, employeeAllowlists), fairBatch, fair.tallies);
+        if (!fairPick) throw new Error("no candidate for a round-robin lead");
+      } catch (err) {
+        // Stop using the new rule for the rest of this import; this lead and the rest go the old way.
+        fairStopped = String(err?.message || err);
+        fairPick = null;
+      }
+      if (fairPick && fairMode === "shadow") {
+        fairBatch.set(fairPick, (fairBatch.get(fairPick) || 0) + 1);
+        fairSummary[fairPick] = (fairSummary[fairPick] || 0) + 1;
+      }
+      if (fairPick && fairMode === "on") {
+        // Fresh leads leave both pointers exactly where they are (same pass-through PROJECT_RULE already uses).
+        assignTo = fairPick;
+        nextGlobal = pointerEmployeeId;
+        nextRestricted = restrictedPoolPointerEmployeeId;
+      }
+    }
+
     // sla_deadline is computed inside assign_lead_atomic now
     // (working-hours-aware, via compute_working_hours_sla_deadline)
     // — this function no longer touches it, same reasoning as
     // assign-lead/index.ts.
     const { error: assignError } = await supabase.rpc("assign_lead_atomic", {
       p_lead_id: lead.id,
-      p_employee_id: result.assignedEmployeeId,
-      p_next_pointer_employee_id: result.nextGlobalPointerEmployeeId,
-      p_next_restricted_pool_pointer_employee_id: result.nextRestrictedPoolPointerEmployeeId
+      p_employee_id: assignTo,
+      p_next_pointer_employee_id: nextGlobal,
+      p_next_restricted_pool_pointer_employee_id: nextRestricted
     });
 
     if (assignError) {
@@ -165,14 +275,18 @@ export async function distributeLeadsBatch(supabase, leadsToDistribute, settings
     }
 
     assignedCount++;
-    pointerEmployeeId = result.nextGlobalPointerEmployeeId;
+    if (fairMode === "on" && fairPick && assignTo === fairPick) {
+      fairBatch.set(fairPick, (fairBatch.get(fairPick) || 0) + 1);
+      fairIntended.set(lead.id, fairPick);
+    }
+    pointerEmployeeId = nextGlobal;
     // Restricted-pool pointer (2026-09-25) — now written atomically
     // INSIDE assign_lead_atomic above, same as the global pointer.
     // Still updated in-memory here (not persisted separately) so the
     // next lead in this same batch loop sees the current value.
-    restrictedPoolPointerEmployeeId = result.nextRestrictedPoolPointerEmployeeId;
-    distributionSummary[result.assignedEmployeeId] =
-      (distributionSummary[result.assignedEmployeeId] || 0) + 1;
+    restrictedPoolPointerEmployeeId = nextRestricted;
+    distributionSummary[assignTo] =
+      (distributionSummary[assignTo] || 0) + 1;
 
     if (result.nextProjectPointer) {
       // Updated in-memory FIRST so the next lead in this same loop
@@ -195,6 +309,42 @@ export async function distributeLeadsBatch(supabase, leadsToDistribute, settings
       }
     }
 
+  }
+
+  // Import fair order, "on": the DB sibling guard refuses an assignment by returning normally (the lead stays unassigned),
+  // so the loop above cannot see it. One bounded read of the fair-assigned leads puts the real owners back into the
+  // count/summary. Mode off/shadow: nothing here runs and the return value is exactly the old one.
+  let fairRefused = 0;
+  if (fairMode === "on" && fairIntended.size > 0) {
+    try {
+      const ids = Array.from(fairIntended.keys());
+      const { data: owners, error: ownersError } = await supabase.from("leads").select("id, current_owner_id").in("id", ids).limit(ids.length);
+      if (!ownersError && Array.isArray(owners)) {
+        for (const row of owners) {
+          const meant = fairIntended.get(row.id);
+          if (meant && row.current_owner_id !== meant) {
+            fairRefused++;
+            assignedCount--;
+            distributionSummary[meant] = (distributionSummary[meant] || 0) - 1;
+            if (distributionSummary[meant] <= 0) delete distributionSummary[meant];
+            diagnostics.push({ leadId: row.id, action: "REFUSED_BY_GUARD" });
+          }
+        }
+      }
+    } catch (_) {
+      // the summary stays as counted; the month counts are read fresh from lead_history next time anyway
+    }
+  }
+  if (fairMode !== "off") {
+    await logAnomaly(supabase, {
+      source: fairMode === "on" ? "import_fair_on" : "import_fair_shadow",
+      severity: fairStopped ? "warning" : "info",
+      message: fairMode === "shadow"
+        ? `Import fair order (shadow): ${leadsToDistribute.length} lead(s); the new rule would give ${JSON.stringify(fairSummary)}, the old rule gave ${JSON.stringify(distributionSummary)}`
+        : `Import fair order (${fairMode}): ${assignedCount} assigned${fairRefused ? `, ${fairRefused} refused by the sibling guard` : ""}${fairStopped ? `; stopped early: ${fairStopped}` : ""}`,
+      context: { mode: fairMode, leads: leadsToDistribute.length, poolSize: pool.length, oldOrActual: distributionSummary, fair: fairSummary, refused: fairRefused, stopped: fairStopped, fallback: fair?.fallback ?? null },
+      layer: "EDGE"
+    });
   }
 
   // Previously computed but never printed anywhere — only reached

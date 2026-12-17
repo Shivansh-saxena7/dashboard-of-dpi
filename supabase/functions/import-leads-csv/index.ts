@@ -7,7 +7,7 @@ import { normalizeMobile } from "../../../lib/normalizeMobile.ts";
 import { normalizeLeadPriority } from "../../../lib/normalizeLeadPriority.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { resolveCallingEmployeeId } from "../_shared/auth.ts";
-import { fetchDistributionInputs, distributeLeadsBatch, distributeDataLeadsManually } from "../_shared/distributeLeads.ts";
+import { fetchDistributionInputs, distributeLeadsBatch, distributeDataLeadsManually, prepareImportFairness } from "../_shared/distributeLeads.ts";
 
 // Admin-only bulk lead intake — one CSV upload becomes: insert every
 // non-duplicate row (unassigned), then a single round-robin/project-
@@ -499,6 +499,17 @@ serve(withMonitoring("import-leads-csv", async (req) => {
       excludedEmployeeCount: excludedEmployeeIds.length
     });
 
+    // Import fair order (2026-12-17): off by default (kill switch, see prepareImportFairness). It never throws; anything
+    // unexpected here means the old round robin for this import.
+    let fair = null;
+    try {
+      const poolIds = inputs.eligibleEmployees.map((e) => e.id).filter((id) => !excludedEmployeeIds.includes(id));
+      fair = await prepareImportFairness(supabase, inputs.settings, poolIds);
+    } catch (fairErr) {
+      console.error("import-leads-csv: prepareImportFairness threw, old round robin", fairErr);
+      fair = null;
+    }
+
     const { assignedCount, distributionSummary, diagnostics } = await distributeLeadsBatch(
       supabase,
       insertedLeads,
@@ -508,7 +519,8 @@ serve(withMonitoring("import-leads-csv", async (req) => {
       inputs.projectPointers,
       excludedEmployeeIds,
       inputs.projectExclusions,
-      inputs.employeeAllowlists
+      inputs.employeeAllowlists,
+      fair
     );
 
     console.log("import-leads-csv: distributeLeadsBatch complete", {
