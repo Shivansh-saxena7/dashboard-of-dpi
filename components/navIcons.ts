@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Bell, Bookmark, BookUser, BriefcaseBusiness, CalendarOff, ChartLine, ClipboardList, Clock, Compass, Copy,
-  FileText, FolderOpen, GraduationCap, HeartPulse, House, Image, Inbox, LayoutDashboard, LifeBuoy, NotebookPen, Radio,
+  FileText, FolderOpen, GraduationCap, HeartPulse, House, Image, Inbox, LayoutDashboard, LifeBuoy, ListChecks, NotebookPen, Radio,
   Receipt, Recycle, Ruler, Settings, Smartphone, Target, Ticket, TreePalm, Trophy, Users, Wallet, type LucideIcon
 } from "lucide-react";
 
@@ -23,6 +23,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   "/admin/legacy-numbers": BookUser,
   "/admin/duplicate-leads": Copy,
   "/admin/positive-junk": Recycle,
+  "/admin/ni-review": ListChecks,
   "/admin/employees": BriefcaseBusiness,
   "/admin/employee-requests": Inbox,
   "/admin/leave": TreePalm,

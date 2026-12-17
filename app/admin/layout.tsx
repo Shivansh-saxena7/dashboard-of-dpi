@@ -40,7 +40,8 @@ const menuSections=[
       { name:"Personal Lead Visits", href:"/admin/personal-visits", icon:"🔖" },
       { name:"Legacy Numbers", href:"/admin/legacy-numbers", icon:"📒" },
       { name:"Duplicate Leads", href:"/admin/duplicate-leads", icon:"🧬" },
-      { name:"Positive-history Junk", href:"/admin/positive-junk", icon:"♻️" }
+      { name:"Positive-history Junk", href:"/admin/positive-junk", icon:"♻️" },
+      { name:"NI Review", href:"/admin/ni-review", icon:"🧭" }
     ]
   },
   {
