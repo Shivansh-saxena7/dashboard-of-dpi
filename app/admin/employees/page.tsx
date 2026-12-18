@@ -48,6 +48,23 @@ const [editingEmailFor, setEditingEmailFor] = useState("");
 const [emailDraft, setEmailDraft] = useState("");
 const [savingEmail, setSavingEmail] = useState(false);
 
+// Role and department (2026-12-18): the database lets only a Super Admin change them
+// (enforce_employee_role_department_lock), so only a Super Admin gets the controls. null = not known yet.
+const [viewerRole, setViewerRole] = useState<string | null>(null);
+const canChangeRole = viewerRole === "super_admin";
+useEffect(() => {
+  let alive = true;
+  (async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const { data } = await supabase.from("employees").select("role").eq("auth_user_id", session.user.id).maybeSingle();
+    if (alive) setViewerRole(data?.role ?? null);
+  })();
+  return () => {
+    alive = false;
+  };
+}, []);
+
 async function handleSaveEmployeeEmail(employeeId: string) {
   const trimmed = emailDraft.trim();
   if (!trimmed) {
@@ -977,7 +994,7 @@ employee.is_field_employee
 
 </button>
 
-{(employee.role === "employee" || employee.role === "sales_coordinator") && (
+{canChangeRole && (employee.role === "employee" || employee.role === "sales_coordinator") && (
   <button
     onClick={async (e) => {
       e.stopPropagation();
@@ -993,7 +1010,7 @@ employee.is_field_employee
   </button>
 )}
 
-{(employee.role === "employee" || employee.role === "hr") && (
+{canChangeRole && (employee.role === "employee" || employee.role === "hr") && (
   <button
     onClick={async (e) => {
       e.stopPropagation();
@@ -1009,7 +1026,7 @@ employee.is_field_employee
   </button>
 )}
 
-{(employee.role === "employee" || employee.role === "payroll") && (
+{canChangeRole && (employee.role === "employee" || employee.role === "payroll") && (
   <button
     onClick={async (e) => {
       e.stopPropagation();
@@ -1025,7 +1042,7 @@ employee.is_field_employee
   </button>
 )}
 
-{(employee.role === "employee" || employee.role === "hr") && (
+{canChangeRole && (employee.role === "employee" || employee.role === "hr") && (
   <select
     value={employee.department || "sales"}
     onChange={async (e) => {
@@ -1041,6 +1058,12 @@ employee.is_field_employee
     <option value="marketing">Digital Marketer</option>
     <option value="other">Other</option>
   </select>
+)}
+
+{viewerRole === "admin" && (
+  <p className="self-center text-xs text-slate-600" data-testid="role-locked-note">
+    Only Super Admin can change role or department.
+  </p>
 )}
 
 <button

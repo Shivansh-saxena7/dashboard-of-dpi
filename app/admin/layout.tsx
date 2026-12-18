@@ -11,6 +11,7 @@ import { withNetworkRetry } from "@/lib/currentUser";
 import ConnectionRetryNotice from "@/components/ConnectionRetryNotice";
 import Footer from "@/components/Footer";
 import AdminAnomalyAlerts from "@/components/AdminAnomalyAlerts";
+import { rememberEmployeeId } from "@/lib/clientIdentity";
 import SidebarNavLink, { isNavItemActive } from "@/components/SidebarNavLink";
 
 // Grouped (UI/UX Phase 6, 2026-10-03) — 22 flat items were hard to scan,
@@ -134,7 +135,7 @@ if(!session) {
 const employeeRead = await withNetworkRetry(()=>
 supabase
 .from("employees")
-.select("name, role, is_active")
+.select("id, name, role, is_active")
 .eq(
 "auth_user_id",
 session.user.id
@@ -164,6 +165,8 @@ if(data.role !== "admin" && data.role !== "super_admin"){
 }
 
 setAdminName(data.name);
+// Error reports name the admin who is logged in, not whoever used this browser before (2026-12-18).
+rememberEmployeeId(data.id);
 setAccessChecked(true);
 
 try{

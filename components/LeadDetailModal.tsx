@@ -6,7 +6,7 @@ import { X, Phone, Loader2, Send, Repeat, MessageCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { logCallClick } from "@/lib/logCallClick";
 import { saveLeadUpdate, showLeadMovedAwayToast, showSaveKeptToast } from "@/lib/resultSave";
-import { isLeadMovedAwayError } from "@/lib/resilientLeadUpdate";
+import { isLeadClosedError, isLeadMovedAwayError, LEAD_CLOSED_MESSAGE } from "@/lib/resilientLeadUpdate";
 import { logAnomaly } from "@/lib/logAnomaly";
 import { SESSION_EXPIRED_CODE } from "@/lib/sessionGuard";
 import { clearLeadUpdateDraft, draftReturnPath, loadLeadUpdateDraft, saveLeadUpdateDraft } from "@/lib/leadUpdateDraft";
@@ -337,7 +337,7 @@ export default function LeadDetailModal({ lead, givenContext, onClose, onUpdated
             draftReturnPath(window.location.pathname, lead.id)
           );
         }
-        toast.error(error.message || "Could not log this update.");
+        toast.error(isLeadClosedError(error) ? LEAD_CLOSED_MESSAGE : error.message || "Could not log this update.");
         return;
       }
 

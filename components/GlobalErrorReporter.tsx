@@ -8,7 +8,10 @@ import { reportClientError } from "@/lib/reportClientError";
 // system_anomaly_log instead of disappearing into the browser console.
 export default function GlobalErrorReporter() {
   useEffect(() => {
-    const onError = (event: ErrorEvent) => reportClientError("uncaught exception", event.error || event.message);
+    // "Script error." with no error object (2026-12-18): the browser hides errors of scripts from another site (an
+    // extension, an in-app browser). Nothing in it can be acted on, so it is kept as info.
+    const onError = (event: ErrorEvent) =>
+      reportClientError("uncaught exception", event.error || event.message, !event.error && /^Script error\.?$/i.test(event.message || "") ? "info" : "error");
     const onRejection = (event: PromiseRejectionEvent) => reportClientError("unhandled promise rejection", event.reason);
 
     window.addEventListener("error", onError);

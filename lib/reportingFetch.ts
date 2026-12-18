@@ -81,7 +81,8 @@ export function createReportingFetch(options: ReportingFetchOptions, baseFetch: 
       const failure = { message: networkError instanceof Error ? networkError.message : String(networkError) };
       const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
       const endpoint = endpointOf(url);
-      if (isWriteRequest(method, endpoint)) {
+      // Marking notifications read is repeated the next time the list opens, so a lost one is kept like a failed read.
+      if (isWriteRequest(method, endpoint) && !isMarkReadRequest(method, endpoint, init?.body)) {
         void report(options, baseFetch, url, init, input, "warning", "network", failure);
       } else {
         const source = `network:${options.source()} ${method} ${endpoint}`;
@@ -121,6 +122,10 @@ export function createReportingFetch(options: ReportingFetchOptions, baseFetch: 
     )
       return response;
 
+    // Start Shift arriving twice (a phone repeating the request): start-shift answers "already started" and the shift is
+    // there once, so the unique index doing its job is not an error (2026-12-18).
+    if (code === "23505" && options.source() === "start-shift" && endpointOf(url) === "attendance") return response;
+
     const severity = code === "P0001" || code === "23505" ? "warning" : "error";
     void report(options, baseFetch, url, init, input, severity, code, body, response.status);
 
@@ -141,6 +146,17 @@ export function isWriteRequest(method: string, endpoint: string): boolean {
   const m = method.toUpperCase();
   if (m === "GET" || m === "HEAD") return false;
   return !(m === "POST" && /^rpc\/(get|list|count|find|search|check)_/.test(endpoint));
+}
+
+// PATCH notification with only is_read / read_at (2026-12-18).
+export function isMarkReadRequest(method: string, endpoint: string, body: unknown): boolean {
+  if (method.toUpperCase() !== "PATCH" || endpoint !== "notification" || typeof body !== "string") return false;
+  try {
+    const row = JSON.parse(body) as Record<string, unknown>;
+    return row.is_read === true && Object.keys(row).every((k) => k === "is_read" || k === "read_at");
+  } catch {
+    return false;
+  }
 }
 
 function endpointOf(url: string): string {
