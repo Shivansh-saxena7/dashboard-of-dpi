@@ -144,6 +144,9 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
   const [leads, setLeads] = useState<any[]>([]);
   const [slaBreachHistory, setSlaBreachHistory] = useState<any[]>([]);
+  // History rows are read only while the History tab is open (2026-12-18, egress); the tab's number comes from a count.
+  const [historyCount, setHistoryCount] = useState(0);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(new Date());
   // Working calendar (Step 4) — same one LeadCard and the sweep use.
@@ -218,8 +221,16 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
   useEffect(() => {
     loadLeads();
-    loadSlaBreachHistory();
+    loadHistoryCount();
   }, [employeeId]);
+
+  // The History tab reads its rows each time it is opened.
+  const historyTabOpenRef = useRef(false);
+  historyTabOpenRef.current = activeTab === "HISTORY";
+  useEffect(() => {
+    if (activeTab === "HISTORY") loadSlaBreachHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, employeeId]);
 
   // Scroll-to-called-lead (2026-09-16) — fires once the list has
   // actually rendered (loading -> false), not on the mount effect
@@ -353,7 +364,8 @@ export default function LeadList({ employeeId }: LeadListProps) {
         loadLeads();
         if (breachPending) {
           breachPending = false;
-          loadSlaBreachHistory();
+          if (historyTabOpenRef.current) loadSlaBreachHistory();
+          else loadHistoryCount();
         }
       }, REALTIME_RELOAD_DEBOUNCE_MS);
     };
@@ -459,6 +471,19 @@ export default function LeadList({ employeeId }: LeadListProps) {
     setSelectedLeadId(leadId);
   }
 
+  // Same rows as employee_sla_breach_history (ended assignments of this employee), counted without reading them. The
+  // list below shows at most 1000 rows, so the number stops there too, as before.
+  async function loadHistoryCount() {
+    const { count, error } = await supabase
+      .from("lead_history")
+      .select("id", { count: "exact", head: true })
+      .eq("employee_id", employeeId)
+      .eq("is_active", false)
+      .not("ended_reason", "is", null);
+
+    if (!error && typeof count === "number") setHistoryCount(Math.min(count, 1000));
+  }
+
   async function loadSlaBreachHistory() {
     // Explicit employee_id filter — the view itself has none, and for
     // a team_leader, lead_history's RLS scope is "my whole team," not
@@ -476,7 +501,9 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
     if (!error && data) {
       setSlaBreachHistory(data);
+      setHistoryCount(data.length);
     }
+    setHistoryLoaded(true);
   }
 
   // Optimistic local patch after a successful log_lead_update_atomic
@@ -985,7 +1012,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
           <span
             className={fbTabCount(onHistoryTab)}
           >
-            {slaBreachHistory.length}
+            {historyCount}
           </span>
         </button>
         </ScrollHintRow>
@@ -1136,7 +1163,9 @@ export default function LeadList({ employeeId }: LeadListProps) {
       </div>
 
       {onHistoryTab ? (
-        slaBreachHistory.length === 0 ? (
+        !historyLoaded ? (
+          <div className="mx-4 mt-6 text-center text-sm text-slate-400">Loading your history...</div>
+        ) : slaBreachHistory.length === 0 ? (
           <div className="flex flex-col items-center justify-center mt-16 text-center px-4">
             <div className="text-5xl mb-3">📋</div>
             <h2 className="text-lg font-semibold text-gray-700">No history yet</h2>

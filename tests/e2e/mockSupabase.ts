@@ -322,6 +322,8 @@ export async function mockSupabase(context: BrowserContext): Promise<MockState> 
       const stage = url.searchParams.get("board_stage");
       if (type === "eq.LEAD" && stage) return json(route, state.leads.filter((l) => `eq.${l.board_stage}` === stage));
       if (type === "eq.LEAD") return json(route, state.leads);
+      const only = url.searchParams.get("id"); // the Data list reads changed leads by id (2026-12-18)
+      if (type === "eq.DATA" && only?.startsWith("in.(")) return json(route, state.data.filter((l) => only.slice(4, -1).split(",").includes(String(l.id))));
       if (type === "eq.DATA") return json(route, state.data);
       return json(route, wantsObject ? {} : []);
     }

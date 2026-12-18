@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import NotificationModal from "./NotificationModal";
 import { showFocusReminderToast } from "./FocusReminderToast";
 import { FOCUS_REMINDER_TYPES } from "@/lib/focusReminders";
+import { loadMe } from "@/lib/headerMe";
 import BookingCelebrationModal from "./BookingCelebrationModal";
 import TimersPausedBanner from "./TimersPausedBanner";
 import LeaderboardPopupModal from "./LeaderboardPopupModal";
@@ -72,18 +73,7 @@ export default function Header() {
 
   useEffect(() => {
     const loadUnreadCount = async () => {
-      const {
-        data: { user }
-      } = await supabase.auth.getUser();
-
-      // No login (signed out, expired): nothing to load, and no employees?auth_user_id=eq.undefined query.
-      if (!user) return;
-
-      const { data: employee } = await supabase
-        .from("employees")
-        .select("id")
-        .eq("auth_user_id", user.id)
-        .single();
+      const employee = await loadMe();
 
       if (!employee) return;
 
@@ -103,17 +93,7 @@ useEffect(() => {
     let cancelled = false;
 
     const setupRealtime = async () => {
-      const {
-        data: { user }
-      } = await supabase.auth.getUser();
-
-      if (!user || cancelled) return;
-
-      const { data: employee } = await supabase
-        .from("employees")
-        .select("id, department, role")
-        .eq("auth_user_id", user.id)
-        .single();
+      const employee = await loadMe();
 
       if (!employee || cancelled) return;
 
@@ -225,17 +205,7 @@ useEffect(() => {
     const shownOrQueuedIds = new Set<string>();
 
     const checkCelebrationCatchup = async () => {
-      const {
-        data: { user }
-      } = await supabase.auth.getUser();
-
-      if (!user || cancelled) return;
-
-      const { data: employee } = await supabase
-        .from("employees")
-        .select("id")
-        .eq("auth_user_id", user.id)
-        .single();
+      const employee = await loadMe();
 
       if (!employee || cancelled) return;
 
@@ -396,17 +366,7 @@ useEffect(() => {
   }, [myEmployeeId, myDepartment, leaderboardPopup]);
 
   const loadNotifications = async () => {
-    const {
-      data: { user }
-    } = await supabase.auth.getUser();
-
-    if (!user) return;
-
-    const { data: employee } = await supabase
-      .from("employees")
-      .select("id")
-      .eq("auth_user_id", user.id)
-      .single();
+    const employee = await loadMe();
 
     if (!employee) return;
 
@@ -463,17 +423,7 @@ useEffect(() => {
             <button
               onClick={async () => {
                 await loadNotifications();
-                const {
-                  data: { user }
-                } = await supabase.auth.getUser();
-
-                if (!user) return;
-
-                const { data: employee } = await supabase
-                  .from("employees")
-                  .select("id")
-                  .eq("auth_user_id", user.id)
-                  .single();
+                const employee = await loadMe();
 
                 if (employee) {
                   await supabase

@@ -6,7 +6,7 @@
 // and the list never waits for it (Option B: a late answer swaps the card only before the first touch). No polling,
 // no realtime. The pages that use it are already limited to admin, super_admin and sales_coordinator.
 import { useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { readEngineSettings } from "@/lib/engineSettings";
 import { CARD_MODE_TIMEOUT_MS, CARD_SWAP_EVENTS, readRememberedCardMode } from "@/lib/employeeCardMode";
 
 const KEY = "admin-card-mode:v1:";
@@ -27,7 +27,7 @@ async function readMode(employeeId: string): Promise<boolean> {
   } catch {
     // no storage: ask the database
   }
-  const read = Promise.resolve(supabase.from("lead_engine_settings").select("*").eq("id", 1).maybeSingle()).then(
+  const read = readEngineSettings().then(
     ({ data, error }) => {
       if (error) return null;
       const on = adminCardModeAllows(data as Record<string, unknown> | null, employeeId);

@@ -149,7 +149,7 @@ eq("write requests", [rf.isWriteRequest("POST", "rpc/log_lead_update_atomic"), r
   // 4) Guards
   const header = read("components/Header.tsx");
   if (/\.eq\("auth_user_id", user\?\.id\)/.test(header)) problems.push("Header must not query employees without a logged-in user");
-  if ((header.match(/if \(!user(\s*\|\|\s*cancelled)?\) return;/g) || []).length < 5) problems.push("Header: all 5 employees lookups need the no-user return");
+  if (!read("lib/headerMe.ts").includes("if (!uid) return null;") || (header.match(/await loadMe\(\);/g) || []).length !== 5) problems.push("Header: all 5 employees lookups need the no-user return (lib/headerMe.ts)");
   const admin = read("app/admin/leads/page.tsx");
   if (!admin.includes("const term = adminSearchTerm(debouncedSearchQuery);")) problems.push("Admin Leads search must clean the term before or()");
   const page = read("app/admin/system-health/page.tsx");

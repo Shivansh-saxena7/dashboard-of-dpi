@@ -26,6 +26,7 @@ const load = (p) => {
   new Function("module", "exports", "require", outputText)(mod, mod.exports, (m) => {
     if (m === "react") return { useEffect() {}, useState: (v) => [typeof v === "function" ? v() : v, () => {}] };
     if (m === "@/lib/supabase") return { supabase: {} };
+    if (m === "@/lib/engineSettings") return { readEngineSettings: async () => ({ data: null, error: null }) };
     throw new Error(`unexpected import ${m}`);
   });
   return mod.exports;

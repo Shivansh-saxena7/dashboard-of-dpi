@@ -45,26 +45,29 @@ export default function MyCallQuality({ employeeId }: { employeeId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      supabase.rpc("get_call_quality_summary", { p_employee_id: employeeId, p_from: from, p_to: to }),
-      supabase.rpc("get_call_quality_details", { p_employee_id: employeeId, p_from: from, p_to: to })
-    ]).then(([s, d]) => {
+    // One after the other (2026-12-18): both are heavy, and My Report runs its work report query at the same moment; all
+    // three together hit the 8 s limit on a slow minute. Details are asked for only when the summary came back.
+    const load = async () => {
+      const s = await supabase.rpc("get_call_quality_summary", { p_employee_id: employeeId, p_from: from, p_to: to });
       if (cancelled) return;
-      const error = s.error ?? d.error;
+      const d = s.error ? null : await supabase.rpc("get_call_quality_details", { p_employee_id: employeeId, p_from: from, p_to: to });
+      if (cancelled) return;
+      const error = s.error ?? d?.error;
       if (error) {
         if (!isCallQualityMissing(error) && !isCallQualityHidden(error)) console.error("call quality failed:", error.message);
         setHidden(true);
         return;
       }
       setSummary(s.data as CallQualitySummary);
-      setDetails(d.data as CallQualityDetails);
+      setDetails(d?.data as CallQualityDetails);
       setHidden(false);
       try {
         setShowIntro(!localStorage.getItem(INTRO_KEY));
       } catch {
         // storage blocked: just skip the intro
       }
-    });
+    };
+    void load();
     return () => {
       cancelled = true;
     };

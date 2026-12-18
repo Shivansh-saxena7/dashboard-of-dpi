@@ -7,6 +7,7 @@
 //   * Off or any failure: an empty map, so no card shows anything new.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { readEngineSettings } from "@/lib/engineSettings";
 import { byLeadId, journeyModeAllows, JOURNEY_MODE_TIMEOUT_MS, readRememberedMode, type ReassignedContext, type ReassignedLead } from "@/lib/reassignedJourney";
 
 const KEY = "reassigned-journey-mode:v1:";
@@ -31,7 +32,7 @@ function remember(employeeId: string, on: boolean) {
 async function modeOn(employeeId: string): Promise<boolean> {
   const saved = remembered(employeeId);
   if (saved !== null) return saved;
-  const read = Promise.resolve(supabase.from("lead_engine_settings").select("*").eq("id", 1).maybeSingle()).then(
+  const read = readEngineSettings().then(
     ({ data, error }) => {
       if (error) return null;
       const on = journeyModeAllows(data as Record<string, unknown> | null, employeeId);
