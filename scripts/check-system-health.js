@@ -96,6 +96,56 @@ eq("write requests", [rf.isWriteRequest("POST", "rpc/log_lead_update_atomic"), r
   delete global.localStorage;
   eq("no localStorage (server / Edge) -> still reports", rf.firstTodayOnThisDevice("x"), true);
 
+  // 3b) System errors 3 (2026-12-18)
+  const read1 = JSON.stringify({ is_read: true, read_at: "2026-12-18T00:00:00Z" });
+  eq("mark-read request", [
+    rf.isMarkReadRequest("PATCH", "notification", read1),
+    rf.isMarkReadRequest("PATCH", "notification", JSON.stringify({ is_read: true, message: "x" })),
+    rf.isMarkReadRequest("PATCH", "leads", read1),
+    rf.isMarkReadRequest("POST", "rpc/log_lead_update_atomic", read1)
+  ], [true, false, false, false]);
+  const rowsFor = async (source, method, endpoint, status, code, body) => {
+    const out = [];
+    const ff = rf.createReportingFetch({ layer: "EDGE", source: () => source }, async (u, init) => {
+      if (String(u).includes("/rest/v1/system_anomaly_log")) {
+        out.push(JSON.parse(init.body));
+        return new Response(null, { status: 201 });
+      }
+      if (!status) throw new TypeError("Load failed");
+      return new Response(JSON.stringify({ code, message: "m" }), { status });
+    });
+    await ff(`https://x.test/rest/v1/${endpoint}`, { method, body, headers: { apikey: "k" } }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 0));
+    return out.map((r) => r.severity);
+  };
+  eq("start-shift repeat -> not logged", await rowsFor("start-shift", "POST", "attendance", 409, "23505"), []);
+  eq("start-shift other error -> error", await rowsFor("start-shift", "POST", "attendance", 500, "57014"), ["error"]);
+  eq("duplicate elsewhere -> warning", await rowsFor("import-leads-csv", "POST", "attendance", 409, "23505"), ["warning"]);
+  eq("lost mark-read -> info", await rowsFor("page:/a", "PATCH", "notification", 0, "", read1), ["info"]);
+  eq("mark-read timeout -> still error", await rowsFor("page:/b", "PATCH", "notification", 500, "57014", read1), ["error"]);
+  eq("lost result save -> still warning", await rowsFor("page:/c", "POST", "rpc/log_lead_update_atomic", 0, "", "{}"), ["warning"]);
+
+  const { fetchAllRows } = require(path.join(root, "lib/fetchAllRows.ts"));
+  // sizes = rows per page, counts = the total each page reports
+  const mismatches = async (sizes, counts) => {
+    let n = 0;
+    let i = 0;
+    const sb = { from: () => ({ insert: async () => { n += 1; return { error: null }; } }), rpc: async () => { n += 1; return { data: null, error: null }; } };
+    const qb = () => ({ range: async () => { const k = i++; return { data: Array.from({ length: sizes[k] || 0 }, () => ({})), error: null, count: counts[k] }; } });
+    const r = await fetchAllRows(qb, { anomalyContext: { supabase: sb, source: "t" } });
+    return [r.data.length, n > 0];
+  };
+  eq("count steady", await mismatches([1000, 5], [1005, 1005]), [1005, false]);
+  eq("rows added while reading", await mismatches([1000, 9], [1005, 1009]), [1009, false]);
+  eq("rows removed while reading", await mismatches([1000, 3], [1005, 1002]), [1003, false]);
+  eq("response capped -> mismatch", await mismatches([500], [2500]), [500, true]);
+  eq("rows missing -> mismatch", await mismatches([1000, 1], [1005, 1006]), [1001, true]);
+
+  const emp = read("app/admin/employees/page.tsx");
+  if ((emp.match(/\{canChangeRole && \(employee\.role === "employee"/g) || []).length !== 4) problems.push("Employees page: the 3 role buttons and the department list are for Super Admin only");
+  if (!read("app/admin/layout.tsx").includes("rememberEmployeeId(data.id);")) problems.push("Admin layout must remember who is logged in (error reports)");
+  if (!/\^Script error/.test(read("components/GlobalErrorReporter.tsx"))) problems.push("GlobalErrorReporter: 'Script error.' without details is info");
+
   // 4) Guards
   const header = read("components/Header.tsx");
   if (/\.eq\("auth_user_id", user\?\.id\)/.test(header)) problems.push("Header must not query employees without a logged-in user");

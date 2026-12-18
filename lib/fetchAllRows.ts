@@ -78,6 +78,11 @@ export async function fetchAllRows(
   let all: any[] = [];
   let from = 0;
   let reportedTotal: number | null = null;
+  // The count can move while the pages are read (an import running at the same time, 2026-12-16: 4 rows). Each page
+  // brings its own count, so only a total outside the smallest..largest count seen is a mismatch. The 1000-row cap
+  // this check exists for still shows: every page reports the true count there.
+  let lowestTotal: number | null = null;
+  let highestTotal: number | null = null;
 
   while (true) {
     const { data, error, count } = await queryBuilder().range(from, from + pageSize - 1);
@@ -87,6 +92,10 @@ export async function fetchAllRows(
     if (reportedTotal === null && typeof count === "number") {
       reportedTotal = count;
     }
+    if (typeof count === "number") {
+      lowestTotal = lowestTotal === null ? count : Math.min(lowestTotal, count);
+      highestTotal = highestTotal === null ? count : Math.max(highestTotal, count);
+    }
 
     all = all.concat(data);
 
@@ -94,7 +103,7 @@ export async function fetchAllRows(
     from += pageSize;
   }
 
-  if (verifyCount && reportedTotal !== null && reportedTotal !== all.length && anomalyContext) {
+  if (verifyCount && reportedTotal !== null && lowestTotal !== null && highestTotal !== null && (all.length < lowestTotal || all.length > highestTotal) && anomalyContext) {
     await logAnomaly(anomalyContext.supabase, {
       source: anomalyContext.source,
       severity: "error",

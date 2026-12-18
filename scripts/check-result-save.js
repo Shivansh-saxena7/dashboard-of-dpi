@@ -116,6 +116,13 @@ function run(sends, checks, options = {}) {
   eq("moved away: terminal is not", rs.isLeadMovedAwayError({ message: "log_lead_update_atomic: lead x is already in a terminal status and cannot be updated" }), false);
   eq("moved away: network is not", rs.isLeadMovedAwayError({ message: "TypeError: Load failed" }), false);
   eq("moved away: no error", rs.isLeadMovedAwayError(null), false);
+  // Lead already closed (2026-12-18): plain words, nothing else changes.
+  eq("closed: terminal", rs.isLeadClosedError({ message: "log_lead_update_atomic: lead x is already in a terminal status and cannot be updated" }), true);
+  eq("closed: not owned is not", rs.isLeadClosedError({ message: "log_lead_update_atomic: lead x is not owned by the calling employee" }), false);
+  eq("closed: no error", rs.isLeadClosedError(null), false);
+  for (const f of ["components/LeadDetailModal.tsx", "components/DataDetailModal.tsx"]) {
+    if (!read(f).includes('toast.error(isLeadClosedError(error) ? LEAD_CLOSED_MESSAGE : error.message')) problems.push(`${f}: a closed lead must be explained in plain words`);
+  }
   eq("moved away message", rs.LEAD_MOVED_AWAY_MESSAGE, "This lead has been reassigned to someone else, so your update was not saved.");
   const moved = await run([{ error: { code: "P0001", message: "log_lead_update_atomic: lead x is not owned by the calling employee" }, status: 400 }], []);
   eq("moved away: a server answer, sent once, not retried", [moved.out.kind, moved.log.sent, moved.log.waited], ["server", 1, 0]);

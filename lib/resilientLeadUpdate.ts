@@ -106,6 +106,13 @@ export const LEAD_MOVED_AWAY_MESSAGE = "This lead has been reassigned to someone
 export const LEAD_TAKEN_WHILE_OPEN_MESSAGE = "This lead has been reassigned to someone else, so it was closed.";
 const MOVED_AWAY = /is not owned by the calling employee|does not belong to the calling employee for this lead/i;
 
+// Lead already closed (2026-12-18): it became Converted or Junk while the card was open. The server refuses every further
+// save, so say that instead of the raw database text (one employee pressed Save four times on it).
+export const LEAD_CLOSED_MESSAGE = "This lead is already closed (Converted or Junk), so your update was not saved.";
+export function isLeadClosedError(error: { message?: string | null } | null | undefined): boolean {
+  return !!error && /is already in a terminal status/i.test(error.message || "");
+}
+
 export function isLeadMovedAwayError(error: { message?: string | null } | null | undefined): boolean {
   return !!error && MOVED_AWAY.test(error.message || "");
 }
