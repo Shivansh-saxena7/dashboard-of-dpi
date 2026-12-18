@@ -139,6 +139,12 @@ check("give controls only behind their own flag (and the report flag)", read("li
 check("give: preview first, confirm needs a reason, deliberate-action warning shown", give.includes("previewGive(items, to, mode, incPos)") && give.includes("reason.trim().length >= MIN_REASON") && give.includes("This is a deliberate admin decision."));
 check("give: positive leads left out unless ticked", give.includes("useState(false);") && give.includes("Include positive leads"));
 check("give files: English, no purple, no dark mode, no lead cards", !/purple|violet|fuchsia|dark:|LeadCard|DataCard/i.test(give));
+check("opens on This month", read("components/PerfReport.tsx").includes('useState<Preset>("this_month")'));
+const noLeadsSrc = read("lib/usePerfNoLeads.ts");
+eq("no-leads note: one bounded read of employees, read once, nothing else", [...noLeadsSrc.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]), ["employees"]);
+check("no-leads note: five columns, active sales only, limit 200, no polling, no writes", noLeadsSrc.includes('.select("id, name, is_active, role, department")') && noLeadsSrc.includes('.eq("is_active", true)') && noLeadsSrc.includes(".limit(200)")
+  && /\}, \[\]\);/.test(noLeadsSrc) && !/setInterval\(|\.channel\(|\.rpc\(|\.(insert|update|upsert|delete)\(/.test(noLeadsSrc));
+check("no-leads note: hidden while a filter is on or the answer is for another range", read("components/PerfReport.tsx").includes("isV4(r) && !filtersActive(filters) && r.from === range.from && r.to === range.to"));
 check("no id list in a URL (.in()) anywhere in the page", !/\.in\(/.test(all));
 check("flag read is one row", all.includes('.from("lead_engine_settings").select("*").eq("id", 1).maybeSingle()'));
 check("flag: anything but 'on' (missing column, error) = hidden", all.includes('row.admin_report_mode === "on" ? "on" : "off"'));

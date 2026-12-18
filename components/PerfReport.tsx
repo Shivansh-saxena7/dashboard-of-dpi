@@ -18,6 +18,9 @@ import { BatchesSection, GiveSheet, JourneySheet } from "@/components/PerfReassi
 import PerfJourney from "@/components/PerfJourney";
 import { usePerfJourney } from "@/lib/usePerfJourney";
 import ScrollHintRow from "@/components/ScrollHintRow";
+import { BODY_TEXT, LABEL_TEXT } from "@/components/leadCardSkin";
+import { namesWithoutLeads } from "@/lib/perfNoLeads";
+import { useSalesPeople } from "@/lib/usePerfNoLeads";
 
 const PRESETS: { key: Preset; label: string }[] = [
   { key: "today", label: "Today" }, { key: "last7", label: "Last 7 days" }, { key: "this_month", label: "This month" },
@@ -101,7 +104,7 @@ function Chips<T extends string>({ id, label, options, value, onChange }: { id: 
 }
 
 export default function PerfReport({ reassign = false }: { reassign?: boolean }) {
-  const [preset, setPreset] = useState<Preset>("last_month");
+  const [preset, setPreset] = useState<Preset>("this_month"); // 2026-12-18: was last_month, which hid new joiners
   const [custom, setCustom] = useState(() => presetRange("this_month", Date.now()));
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [split, setSplit] = useState<SplitBy>("none");
@@ -134,6 +137,14 @@ export default function PerfReport({ reassign = false }: { reassign?: boolean })
   const tags = filterTags(filters, nameOf, teamName);
   const sub = [rangeText(range.from, range.to), ...tags.map((t) => t.label)].join(" · ");
   const note = rep.invalid ? null : rangeNote(range.from, range.to, r?.today ?? today, r?.data_since ?? DATA_SINCE);
+  // Only from the unfiltered v4 answer for exactly this range: a filter hides people who do have leads, and older
+  // versions leave out people who only have results.
+  const salesPeople = useSalesPeople();
+  const noLeads = useMemo(
+    () => (r && salesPeople && isV4(r) && !filtersActive(filters) && r.from === range.from && r.to === range.to && range.from <= today
+      ? namesWithoutLeads(salesPeople, r.by_employee.map((e) => e.employee_id)) : []),
+    [r, salesPeople, filters, range.from, range.to, today]
+  );
   const openCell = (k: MetricKey, who?: string, extra: Partial<Filters> = {}) => rep.openDrill(drillMetric(k), drillTitle(mainLabel(k), who), extra);
   const splitOk = split === "none" || (split === "origin" ? v3 : v2);
 
@@ -225,6 +236,11 @@ export default function PerfReport({ reassign = false }: { reassign?: boolean })
                 className={`min-h-11 rounded-xl border border-slate-200 px-3 text-[15px] font-normal ${FOCUS}`} />
             </label>
           </div>
+        )}
+        {tab === "report" && !rep.invalid && !rep.error && noLeads.length > 0 && (
+          <p data-testid="perf-no-leads" className="rounded-[12px] border border-[#e6d9bb] bg-[#FBF9F4] px-3 py-2 text-[13px] leading-snug" style={{ color: BODY_TEXT }}>
+            <span className="font-bold" style={{ color: LABEL_TEXT }}>No leads in this range:</span> {noLeads.join(", ")}
+          </p>
         )}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
           <MultiSelect id="employee" label="Employee" options={empOptions} value={filters.employee} onChange={(v) => setF({ employee: v })} />
