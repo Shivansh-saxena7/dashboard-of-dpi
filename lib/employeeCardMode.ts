@@ -4,7 +4,7 @@
 // 30 minutes in sessionStorage (same pattern as reassigned_journey_mode). A missing column, an unknown value, an error
 // or a slow answer = the old card. No polling, no realtime.
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { readEngineSettings } from "@/lib/engineSettings";
 
 export const CARD_MODE_TIMEOUT_MS = 2000;
 export const CARD_MODE_REMEMBER_MS = 30 * 60 * 1000;
@@ -36,7 +36,7 @@ async function readMode(employeeId: string): Promise<boolean> {
   } catch {
     // no storage: ask the database
   }
-  const read = Promise.resolve(supabase.from("lead_engine_settings").select("*").eq("id", 1).maybeSingle()).then(
+  const read = readEngineSettings().then(
     ({ data, error }) => {
       if (error) return null;
       const on = cardModeAllows(data as Record<string, unknown> | null, employeeId);

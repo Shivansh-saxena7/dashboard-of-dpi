@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { readEngineSettings } from "@/lib/engineSettings";
 import {
   contextByLeadId,
   GIVEN_FOCUS_THROTTLE_MS,
@@ -39,7 +40,7 @@ export function useGivenLeadContext(employeeId: string | null | undefined) {
   const load = useCallback(async () => {
     if (!employeeId) return;
     lastLoad.current = Date.now();
-    const { data: settings } = await supabase.from("lead_engine_settings").select("*").eq("id", 1).maybeSingle();
+    const { data: settings } = await readEngineSettings();
     if (!givenFlagAllows(settings, employeeId)) {
       writeCache(employeeId, false, []);
       setState(EMPTY);

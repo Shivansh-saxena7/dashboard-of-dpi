@@ -40,7 +40,7 @@ const hook = read("lib/useReassignedJourney.ts");
 const sheet = read("components/ReassignedJourneySheet.tsx");
 const all = [hook, sheet, read("lib/reassignedJourney.ts")].join("\n");
 eq("RPCs: one list call and one per Journey tap", [...new Set([...all.matchAll(/\.rpc\("([a-z_]+)"/g)].map((m) => m[1]))].sort(), ["get_my_reassigned_leads", "get_reassigned_lead_context"]);
-eq("only the flag row read directly", [...all.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]), ["lead_engine_settings"]);
+eq("no table read directly; the flag row through the shared reader", [[...all.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]), hook.includes("readEngineSettings().then(")], [[], true]);
 check("no polling, no realtime, no id list in a URL, no writes", !/setInterval\(|\.channel\(|\.in\(|\.(insert|update|upsert|delete)\(/.test(all));
 check("the list call takes no arguments", hook.includes('supabase.rpc("get_my_reassigned_leads")'));
 check("flag read in the background with a timeout", hook.includes("Promise.race([read, timeout])") && hook.includes("setTimeout(() => void load(), 0)"));

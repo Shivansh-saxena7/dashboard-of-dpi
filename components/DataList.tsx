@@ -26,6 +26,7 @@ import { normalizeMobile } from "@/lib/normalizeMobile";
 import { istDateStringToRangeStartUTC, istDateStringToRangeEndUTC } from "@/lib/istTime";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { clearNotesCache } from "@/lib/notesCache";
+import { changedLeadId, LIST_FULL_RELOAD_MS, LIST_PATCH_DELAY_MS, LIST_PATCH_MAX_IDS, patchList } from "@/lib/listPatch";
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
 import ReassignedJourneySheet from "./ReassignedJourneySheet";
 import { useNeedsYourCall } from "@/lib/useNeedsYourCall";
@@ -205,15 +206,38 @@ export default function DataList({ employeeId }: DataListProps) {
       supabase.removeChannel(existing);
     }
 
+    // Egress (2026-12-18): an event reads again only the leads it names (lib/listPatch.ts), once per burst. The whole
+    // list is still reloaded when a lead is not named, when a burst is large, after a reconnect (events may have been
+    // missed) and on the first event 15 minutes after the last full read.
+    const changed = new Set<string>();
+    let wholeList = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = (id: string | null) => {
+      if (id) changed.add(id);
+      else wholeList = true;
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled) return;
+        const ids = [...changed];
+        const full = wholeList || ids.length > LIST_PATCH_MAX_IDS || Date.now() - lastFullLoadRef.current > LIST_FULL_RELOAD_MS;
+        changed.clear();
+        wholeList = false;
+        if (full) void loadLeads();
+        else if (ids.length > 0) void loadChangedLeads(ids);
+      }, LIST_PATCH_DELAY_MS);
+    };
+    let joinedOnce = false;
+
     const channel = supabase
       .channel(`data-list-${employeeId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "leads", filter: `current_owner_id=eq.${employeeId}` },
-        () => {
+        (payload) => {
           if (cancelled) return;
           clearNotesCache();
-          loadLeads();
+          schedule(changedLeadId("leads", payload));
         }
       )
       .on(
@@ -228,18 +252,24 @@ export default function DataList({ employeeId }: DataListProps) {
             if (selectedLeadIdRef.current === goneId) {
               // Open right now: the modal shows the message (with anything typed) first, then its onLeadGone drops
               // the card and reloads. Dropping it here would unmount the modal and lose what was typed.
+              changed.delete(goneId);
               setGoneLeadId(goneId);
               return;
             }
             setLeads((prev) => prev.filter((l) => l.id !== goneId));
           }
-          loadLeads();
+          schedule(changedLeadId("lead_history", payload));
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status !== "SUBSCRIBED" || cancelled) return;
+        if (joinedOnce) schedule(null);
+        joinedOnce = true;
+      });
 
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -269,10 +299,9 @@ export default function DataList({ employeeId }: DataListProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queueRequested, loading]);
 
-  async function loadLeads() {
-    if (!loadedOnceRef.current) setLoading(true);
-
-    const { data, error } = await supabase
+  // The list's own read: the whole list, or only some of its leads.
+  function dataLeadsQuery() {
+    return supabase
       .from("leads")
       .select(
         `
@@ -298,15 +327,44 @@ export default function DataList({ employeeId }: DataListProps) {
       .eq("current_owner_id", employeeId)
       .eq("lead_type", "DATA")
       .eq("lead_history.employee_id", employeeId)
-      .eq("lead_history.is_active", true)
-      .order("created_at", { ascending: false });
+      .eq("lead_history.is_active", true);
+  }
 
-    if (!error && data) {
-      setLeads(data);
-    }
+  // Reads run one after the other, so an older answer never lands on top of a newer one. A read stuck on a bad network
+  // holds the next one for 10 seconds at most.
+  const readChainRef = useRef<Promise<void>>(Promise.resolve());
+  const lastFullLoadRef = useRef(0);
+  function inOrder(read: () => Promise<void>): Promise<void> {
+    const next = readChainRef.current.then(read, read);
+    readChainRef.current = Promise.race([next.catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, 10_000))]);
+    return next;
+  }
 
-    loadedOnceRef.current = true;
-    setLoading(false);
+  function loadLeads() {
+    if (!loadedOnceRef.current) setLoading(true);
+
+    return inOrder(async () => {
+      const { data, error } = await dataLeadsQuery().order("created_at", { ascending: false });
+
+      if (!error && data) {
+        setLeads(data);
+        lastFullLoadRef.current = Date.now();
+      }
+
+      loadedOnceRef.current = true;
+      setLoading(false);
+    });
+  }
+
+  function loadChangedLeads(ids: string[]) {
+    return inOrder(async () => {
+      const { data, error } = await dataLeadsQuery().in("id", ids).limit(LIST_PATCH_MAX_IDS);
+      if (error || !data) {
+        lastFullLoadRef.current = 0; // not read: the next event reloads the whole list
+        return;
+      }
+      setLeads((prev) => patchList(prev, ids, data));
+    });
   }
 
   const sourceOptions = useMemo(
