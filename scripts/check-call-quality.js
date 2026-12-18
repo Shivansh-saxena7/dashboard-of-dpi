@@ -99,6 +99,10 @@ for (const file of ["components/MyCallQuality.tsx", "components/HowDidYouTalk.ts
 const bad = texts.filter((t) => t && jargon.test(t));
 check(`jargon in employee-facing text: ${bad.slice(0, 3).join(" | ")}`, bad.length === 0);
 
+// 6b) My Report: summary first, then details, never both at once (2026-12-18, statement timeouts)
+const myCq = read("components/MyCallQuality.tsx");
+check("My Call Quality asks for the details only after the summary answered", !/Promise\.all/.test(myCq) && /await supabase\.rpc\("get_call_quality_summary"[\s\S]*s\.error \? null : await supabase\.rpc\("get_call_quality_details"/.test(myCq));
+
 // 7) pure helpers, known answers
 const t0 = Date.UTC(2026, 9, 28, 6, 0, 0);
 const raw = (leadId, at) => JSON.stringify({ leadId, clickId: null, at });
