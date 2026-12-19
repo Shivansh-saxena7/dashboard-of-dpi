@@ -19,6 +19,7 @@ import { autoJunkDecision, autoRecycleEnabled, DEFAULT_MAX_AUTO_JUNK_PER_SWEEP, 
 import { buildHolderIndex, decideSiblingGuard, guardMode, type PositiveHolder } from "../../../lib/recycleSiblingGuard.ts";
 import { reminderHoldMaxDays, reminderHoldMode } from "../../../lib/reminderHold.ts";
 import { restoreHoldApplies, restoreHoldMode } from "../../../lib/restoreHold.ts";
+import { OWNER_PICK_STATUSES, compareSweepReads, readNotInterestedRows, readPreviousOwners, recycleReadsMode } from "../../../lib/recycleSweepReads.ts";
 
 // Minutes after sla_office_end_time that recycled leads may still be
 // handed out (Option A Phase 1, 2026-10-08). 0 = none.
@@ -514,6 +515,12 @@ serve(withMonitoring("recycle-stale-leads", async () => {
       .in("role", ["admin", "sales_coordinator"])
       .eq("is_active", true);
 
+    // Smaller reads (2026-12-19, lib/recycleSweepReads.ts). "off" (also when the setting is missing or unknown) = the
+    // reads below exactly as before; "shadow" = decisions from those same reads, the new reads are only compared and
+    // counted; "on" = the new reads. The new NOT_INTERESTED read must come before the leads.
+    const readsMode = recycleReadsMode(settings.recycle_reads_mode);
+    const newNotInterested = readsMode === "off" ? null : await readNotInterestedRows(supabase).catch((e) => ({ data: [], error: { message: String(e?.message ?? e) } }));
+
     // fetchAllRows (2026-09-21) — this is the nightly staleness/
     // recycling safety net itself; a bare unbounded .select() here
     // silently stopped evaluating every lead past row ~1000 once
@@ -622,7 +629,7 @@ serve(withMonitoring("recycle-stale-leads", async () => {
 
     // Every NOT_INTERESTED outcome, fetched once per sweep (~1k rows)
     // instead of one HEAD count request per lead inside the loop.
-    const { data: notInterestedRows, error: notInterestedError } = await fetchAllRows(
+    const { data: notInterestedRows, error: notInterestedError } = readsMode === "on" ? newNotInterested : await fetchAllRows(
       () =>
         supabase
           .from("lead_history")
@@ -745,13 +752,101 @@ serve(withMonitoring("recycle-stale-leads", async () => {
       }
     }
 
+    // A lead's NOT_INTERESTED count and status, in one place: used by the loop below and, for the smaller reads, to know
+    // which leads may get a new owner.
+    const statusOf = (lead, activeHistory, niByLead: Map<string, number[]>) => {
+      // Bounded to lead_history rows created at-or-after the lead's
+      // most recent unjunk_and_reassign_lead_atomic recovery (if
+      // any) — a manual recovery is a deliberate "this deserves a
+      // genuine fresh start" decision, and without this bound, a
+      // lead junked partly for repeat-NOT_INTERESTED would just
+      // immediately re-trigger JUNK_ELIGIBLE on the very next sweep,
+      // defeating the whole recovery feature. Nothing in lead_history
+      // itself is altered or deleted — the full audit trail (including
+      // pre-recovery NOT_INTERESTED outcomes) stays exactly as it was.
+      //
+      // Counted in memory from notInterestedAssignedAtByLead (fetched
+      // once per sweep, above the loop) — same rows, same
+      // assigned_at > last_unjunked_at bound as the per-lead HEAD
+      // count this replaced (2026-10-03), which fired ~4,000 requests
+      // per sweep and coincided with live 503s for other callers.
+      const unjunkedAtMs = lead.last_unjunked_at ? new Date(lead.last_unjunked_at).getTime() : null;
+      const notInterestedCount = (niByLead.get(lead.id) || []).filter(
+        (assignedAtMs) => unjunkedAtMs === null || assignedAtMs > unjunkedAtMs
+      ).length;
+
+      // slaFor(null) is exactly the old call; slaFor(hold) adds the reminder hold.
+      // Leave days do not count (2026-11-12): the owner's own leave is off-time on this lead's clocks, and a NEW lead's
+      // stored SLA deadline moves on past it. See lib/ownerLeaveCalendar.ts.
+      const leadCalendar = ownerCalendar(workingCalendar, leaveHistoryRows, lead.current_owner_id, leaveToday);
+      const leadSlaDeadline = leaveAdjustedSlaDeadline(workingCalendar, leaveHistoryRows, lead.current_owner_id, leaveToday, activeHistory.assigned_at, lead.sla_deadline);
+      const slaFor = (hold: { next_reminder_at: string; reminder_hold_max_days: number } | null) => calculateSLAStatus(
+        {
+          ...(hold ?? {}),
+          status: lead.status,
+          sla_deadline: leadSlaDeadline,
+          recycle_count: lead.recycle_count,
+          lead_type: lead.lead_type,
+          call_count: activeHistory.call_count,
+          board_stage: lead.board_stage,
+          paused_until: activeHistory.paused_until,
+          last_activity_at: activeHistory.last_activity_at,
+          pause_reason: activeHistory.pause_reason,
+          assigned_at: activeHistory.assigned_at
+        },
+        activeHistory.outcome_at,
+        notInterestedCount || 0,
+        // Employee Leave/Holiday gap (2026-08-23) — when true,
+        // calculateSLAStatus short-circuits the Follow-up inactivity
+        // branch to FOLLOWUP_WITHIN_WINDOW regardless of
+        // daysSinceActivity, which also means the day-3 warning
+        // notification below never fires for it (slaStatus simply
+        // never becomes FOLLOWUP_INACTIVITY_WARNING) — one flag closes
+        // both the recycle-prevention and the warning-suppression,
+        // no separate skip needed here.
+        onLeaveEmployeeIds.has(lead.current_owner_id),
+        // Personal lead (2026-09-23) — this is the actual enforcement
+        // engine, so this is where "no SLA timer, ever" genuinely gets
+        // honored, not just the UI badge. calculateSLAStatus returns
+        // NOT_APPLICABLE immediately, which this sweep already treats
+        // as a complete no-op (same as any terminal/paused lead) —
+        // confirmed by reading every branch below that acts on
+        // slaStatus, none of which match NOT_APPLICABLE.
+        lead.is_personal_lead,
+        // Working calendar (Step 4) — only changes anything when the
+        // master switch is ON (Follow-up inactivity clock only). Includes the owner's leave (2026-11-12).
+        leadCalendar
+      );
+
+      // Reminder hold (G5 fix): only "enforce" uses the held status; any lead
+      // the hold would save is recorded (once a day) in lead_guard_events.
+      const reminderAt = holdMode !== "off" ? latestReminderByHistory.get(activeHistory.id) ?? null : null;
+      const slaStatusPlain = slaFor(null);
+      const slaStatusHeld = reminderAt ? slaFor({ next_reminder_at: reminderAt, reminder_hold_max_days: holdMaxDays }) : slaStatusPlain;
+      const slaStatus = holdMode === "enforce" ? slaStatusHeld : slaStatusPlain;
+      return { notInterestedCount, reminderAt, slaStatusPlain, slaStatusHeld, slaStatus };
+    };
+    // "on" only: the statuses the previous owners were read for, so a lead that falls due while the sweep runs waits for
+    // the next sweep instead of being given without its previous owners. Empty otherwise.
+    const statusByLead = new Map<string, ReturnType<typeof statusOf>>();
+
     // Previous owners (2026-10-09) — every ended assignment of a lead still
     // in this sweep, fetched once, so a recycle never hands a lead back to
     // someone who already owned it (see lib/pickRecycleOwner.ts). If this
     // fetch fails the sweep carries on with the old current-owner-only
     // exclusion rather than stopping recycling.
     let previousOwnersByLead = new Map<string, Map<string, number>>();
-    const { data: endedHistoryRows, error: endedHistoryError } = await fetchAllRows(
+    const activeAssignedAtByLead = new Map((leads || []).map((l) => [l.id, l.lead_history[0]?.assigned_at]));
+    const anyReceiver = shiftStartedEmployeeIds.size > 0;
+    if (readsMode === "on") {
+      for (const lead of leads || []) {
+        if (lead.lead_history[0]) statusByLead.set(lead.id, statusOf(lead, lead.lead_history[0], notInterestedAssignedAtByLead));
+      }
+    }
+    const newPreviousOwners = readsMode === "on"
+      ? await readPreviousOwners(supabase, [...statusByLead].filter(([, st]) => OWNER_PICK_STATUSES.has(st.slaStatus)).map(([id]) => id), activeAssignedAtByLead, anyReceiver)
+      : null;
+    const { data: endedHistoryRows, error: endedHistoryError } = newPreviousOwners ? { data: null, error: newPreviousOwners.error } : await fetchAllRows(
       () =>
         supabase
           .from("lead_history")
@@ -768,10 +863,30 @@ serve(withMonitoring("recycle-stale-leads", async () => {
         context: { error: endedHistoryError.message }
       });
     } else {
-      previousOwnersByLead = buildPreviousOwnerEndTimes(
-        endedHistoryRows || [],
-        new Map((leads || []).map((l) => [l.id, l.lead_history[0]?.assigned_at]))
-      );
+      previousOwnersByLead = newPreviousOwners ? newPreviousOwners.owners : buildPreviousOwnerEndTimes(endedHistoryRows || [], activeAssignedAtByLead);
+    }
+
+    // "shadow": counts only, and nothing here can stop or change the sweep.
+    let readsSummary = null;
+    if (readsMode === "shadow") {
+      try {
+        readsSummary = await compareSweepReads({
+          supabase, leads: leads || [], newNotInterested, statusOf, activeAssignedAtByLead, anyReceiver,
+          oldNotInterested: notInterestedAssignedAtByLead, oldPreviousOwners: endedHistoryError ? null : previousOwnersByLead
+        });
+      } catch (e) {
+        readsSummary = { failed: "compare" };
+        console.error("recycle reads shadow:", e?.message);
+      }
+      console.log(`recycle reads shadow: ${JSON.stringify(readsSummary)}`);
+      if (readsSummary.differences) {
+        await logAnomaly(supabase, {
+          source: "recycle_reads_shadow",
+          severity: "warning",
+          message: "Recycle sweep: the smaller reads gave a different answer (shadow, decisions not affected)",
+          context: readsSummary
+        });
+      }
     }
     const prevOwnerFallbacks: { lead: string; excluded: number }[] = [];
 
@@ -972,75 +1087,8 @@ serve(withMonitoring("recycle-stale-leads", async () => {
         continue;
       }
 
-      // Bounded to lead_history rows created at-or-after the lead's
-      // most recent unjunk_and_reassign_lead_atomic recovery (if
-      // any) — a manual recovery is a deliberate "this deserves a
-      // genuine fresh start" decision, and without this bound, a
-      // lead junked partly for repeat-NOT_INTERESTED would just
-      // immediately re-trigger JUNK_ELIGIBLE on the very next sweep,
-      // defeating the whole recovery feature. Nothing in lead_history
-      // itself is altered or deleted — the full audit trail (including
-      // pre-recovery NOT_INTERESTED outcomes) stays exactly as it was.
-      //
-      // Counted in memory from notInterestedAssignedAtByLead (fetched
-      // once per sweep, above the loop) — same rows, same
-      // assigned_at > last_unjunked_at bound as the per-lead HEAD
-      // count this replaced (2026-10-03), which fired ~4,000 requests
-      // per sweep and coincided with live 503s for other callers.
-      const unjunkedAtMs = lead.last_unjunked_at ? new Date(lead.last_unjunked_at).getTime() : null;
-      const notInterestedCount = (notInterestedAssignedAtByLead.get(lead.id) || []).filter(
-        (assignedAtMs) => unjunkedAtMs === null || assignedAtMs > unjunkedAtMs
-      ).length;
-
-      // slaFor(null) is exactly the old call; slaFor(hold) adds the reminder hold.
-      // Leave days do not count (2026-11-12): the owner's own leave is off-time on this lead's clocks, and a NEW lead's
-      // stored SLA deadline moves on past it. See lib/ownerLeaveCalendar.ts.
-      const leadCalendar = ownerCalendar(workingCalendar, leaveHistoryRows, lead.current_owner_id, leaveToday);
-      const leadSlaDeadline = leaveAdjustedSlaDeadline(workingCalendar, leaveHistoryRows, lead.current_owner_id, leaveToday, activeHistory.assigned_at, lead.sla_deadline);
-      const slaFor = (hold: { next_reminder_at: string; reminder_hold_max_days: number } | null) => calculateSLAStatus(
-        {
-          ...(hold ?? {}),
-          status: lead.status,
-          sla_deadline: leadSlaDeadline,
-          recycle_count: lead.recycle_count,
-          lead_type: lead.lead_type,
-          call_count: activeHistory.call_count,
-          board_stage: lead.board_stage,
-          paused_until: activeHistory.paused_until,
-          last_activity_at: activeHistory.last_activity_at,
-          pause_reason: activeHistory.pause_reason,
-          assigned_at: activeHistory.assigned_at
-        },
-        activeHistory.outcome_at,
-        notInterestedCount || 0,
-        // Employee Leave/Holiday gap (2026-08-23) — when true,
-        // calculateSLAStatus short-circuits the Follow-up inactivity
-        // branch to FOLLOWUP_WITHIN_WINDOW regardless of
-        // daysSinceActivity, which also means the day-3 warning
-        // notification below never fires for it (slaStatus simply
-        // never becomes FOLLOWUP_INACTIVITY_WARNING) — one flag closes
-        // both the recycle-prevention and the warning-suppression,
-        // no separate skip needed here.
-        onLeaveEmployeeIds.has(lead.current_owner_id),
-        // Personal lead (2026-09-23) — this is the actual enforcement
-        // engine, so this is where "no SLA timer, ever" genuinely gets
-        // honored, not just the UI badge. calculateSLAStatus returns
-        // NOT_APPLICABLE immediately, which this sweep already treats
-        // as a complete no-op (same as any terminal/paused lead) —
-        // confirmed by reading every branch below that acts on
-        // slaStatus, none of which match NOT_APPLICABLE.
-        lead.is_personal_lead,
-        // Working calendar (Step 4) — only changes anything when the
-        // master switch is ON (Follow-up inactivity clock only). Includes the owner's leave (2026-11-12).
-        leadCalendar
-      );
-
-      // Reminder hold (G5 fix): only "enforce" uses the held status; any lead
-      // the hold would save is recorded (once a day) in lead_guard_events.
-      const reminderAt = holdMode !== "off" ? latestReminderByHistory.get(activeHistory.id) ?? null : null;
-      const slaStatusPlain = slaFor(null);
-      const slaStatusHeld = reminderAt ? slaFor({ next_reminder_at: reminderAt, reminder_hold_max_days: holdMaxDays }) : slaStatusPlain;
-      const slaStatus = holdMode === "enforce" ? slaStatusHeld : slaStatusPlain;
+      const { notInterestedCount, reminderAt, slaStatusPlain, slaStatusHeld, slaStatus } =
+        statusByLead.get(lead.id) ?? statusOf(lead, activeHistory, notInterestedAssignedAtByLead);
       if (
         slaStatusHeld !== slaStatusPlain &&
         (slaStatusPlain === "JUNK_ELIGIBLE" || slaStatusPlain === "FOLLOWUP_INACTIVITY_RECYCLE_READY")
@@ -1780,6 +1828,7 @@ serve(withMonitoring("recycle-stale-leads", async () => {
         siblingGuard: { mode: siblingGuardMode, events: siblingGuardEvents.length },
         warnedCount,
         totalChecked: (leads || []).length,
+        ...(readsMode === "off" ? {} : { reads: { mode: readsMode, ...(readsSummary ?? {}) } }),
         diagnostics
       }),
       { headers: { "Content-Type": "application/json" } }
