@@ -326,7 +326,7 @@ const posts = getUniquePosts(allData);
                               updatePlatforms.push("fb");
                             }
 
-                            const res = await fetch(
+                            const res = await authedFetch(
                               "https://inmxkanrwcjlgajqpcuf.supabase.co/functions/v1/update-tracking-status",
                               {
                                 method: "POST",
