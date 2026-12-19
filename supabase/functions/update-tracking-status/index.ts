@@ -2,14 +2,28 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createMonitoredClient, withMonitoring } from "../_shared/monitoring.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.0";
+import { corsHeaders } from "../_shared/cors.ts";
+import { resolveCallingEmployeeId } from "../_shared/auth.ts";
+
+// 2026-12-19: needs a logged-in caller, like start-shift / end-shift (no login = 401). An employee can mark only
+// their own row, Admin / Super Admin any row (403 otherwise). Only caller: components/EmployeeDetails.tsx.
+const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 
 serve(withMonitoring("update-tracking-status", async (req) => {
+
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
   try {
 
-    const { id, platform } = await req.json();
-
     const supabase = createMonitoredClient("update-tracking-status");
+
+    // Before the body is read, so a call without a login never reaches anything else.
+    const auth = await resolveCallingEmployeeId(req, supabase, corsHeaders);
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const { id, platform } = await req.json();
 
     const { data: row, error } = await supabase
       .from("tracking")
@@ -24,10 +38,20 @@ serve(withMonitoring("update-tracking-status", async (req) => {
           message: "Tracking row not found"
         }),
         {
-          headers: { "Content-Type": "application/json" },
+          headers: jsonHeaders,
           status: 404
         }
       );
+    }
+
+    if (row.employee_id !== auth.employeeId) {
+      const { data: caller } = await supabase.from("employees").select("role").eq("id", auth.employeeId).single();
+      if (caller?.role !== "admin" && caller?.role !== "super_admin") {
+        return new Response(
+          JSON.stringify({ success: false, message: "You can only update your own posts" }),
+          { status: 403, headers: jsonHeaders }
+        );
+      }
     }
 
     const updateData: any = {};
@@ -70,9 +94,7 @@ serve(withMonitoring("update-tracking-status", async (req) => {
         success: true
       }),
       {
-        headers: {
-          "Content-Type": "application/json"
-        }
+        headers: jsonHeaders
       }
     );
 
@@ -84,9 +106,7 @@ serve(withMonitoring("update-tracking-status", async (req) => {
         error: err.message
       }),
       {
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: jsonHeaders,
         status: 500
       }
     );
