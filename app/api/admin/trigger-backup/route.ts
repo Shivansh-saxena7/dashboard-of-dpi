@@ -19,9 +19,9 @@ import { createClient } from "@supabase/supabase-js";
 // app/api/hr-documents/view-url/route.ts): an anon-key client
 // configured with the caller's own bearer token resolves who's
 // actually asking and checks their role via employees' own
-// employees_select_own RLS, entirely separate from the service-role
-// key (server-side only, never sent to the browser) used to invoke
-// the Edge Function itself only after that check passes.
+// employees_select_own RLS. Since 2026-12-19 the function checks its
+// caller too (supabase/functions/_shared/backupCaller.ts), so the same
+// login is passed on and no service key is needed here.
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
   if (!authHeader) {
@@ -47,14 +47,15 @@ export async function POST(req: NextRequest) {
     .eq("auth_user_id", user.id)
     .single();
 
-  if (employeeError || !employee || !employee.is_active || employee.role !== "admin") {
+  if (employeeError || !employee || !employee.is_active || (employee.role !== "admin" && employee.role !== "super_admin")) {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 
   const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/backup-to-google-sheets`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+      // The admin's own login (2026-12-19): the function now checks Admin / Super Admin itself.
+      Authorization: authHeader,
       "Content-Type": "application/json"
     }
   });

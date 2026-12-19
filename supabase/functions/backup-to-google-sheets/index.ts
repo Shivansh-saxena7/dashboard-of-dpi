@@ -3,6 +3,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createMonitoredClient, withMonitoring } from "../_shared/monitoring.ts";
 import { runLogged, type RunOutcome } from "../_shared/loggedRun.ts";
+import { refuseBackupCaller } from "../_shared/backupCaller.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.0";
 
 // Free-tier disaster-recovery backup — Supabase's free plan has no
@@ -621,6 +622,10 @@ async function notifyFailed(part: number, message: string) {
 // runs it (one retry if time allows), writes the final row; Admin + Super Admin are told on FAILED. The heartbeat is
 // written only by part 3, and only when parts 1, 2 and 3 of this night all ended SUCCESS (within the last 45 min).
 serve(withMonitoring("backup-to-google-sheets", async (req: Request) => {
+  // First thing: pg_cron's service key or a logged-in Admin / Super Admin, else 401 / 403 (2026-12-19).
+  const refused = await refuseBackupCaller(req, () => createMonitoredClient("backup-to-google-sheets"), (name) => Deno.env.get(name));
+  if (refused) return refused;
+
   let body: { part?: number; measure?: boolean } = {};
   try {
     body = await req.json();
