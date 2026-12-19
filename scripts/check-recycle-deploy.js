@@ -34,6 +34,10 @@ for (const needle of ["autoJunkDecision(", "autoRecycleEnabled(", "decideSibling
 for (const needle of ["reminderHoldMode(settings.reminder_hold_mode)", "slaFor(null)", 'holdMode === "enforce" ? slaStatusHeld : slaStatusPlain', '"REMINDER_HOLD"']) {
   if (!fn.includes(needle)) problems.push(`recycle-stale-leads/index.ts is missing the reminder hold piece: ${needle}`);
 }
+// Smaller reads (2026-12-19): read from settings, "off" unless it says shadow / on, shadow only compares.
+for (const needle of ["recycleReadsMode(settings.recycle_reads_mode)", 'readsMode === "off" ? null : await readNotInterestedRows', 'if (readsMode === "shadow")']) {
+  if (!fn.includes(needle)) problems.push(`recycle-stale-leads/index.ts is missing the reads mode piece: ${needle}`);
+}
 // Junk refusals (2026-11-02): only a real junk counts toward the cap, a refused lead is not tried again for a day.
 for (const needle of ["junkAttemptResult(afterJunk?.status)", "recentlyRefused.has(lead.id)", 'reason: "JUNK_REFUSED_RECENTLY"']) {
   if (!fn.includes(needle)) problems.push(`recycle-stale-leads/index.ts is missing the junk refusal piece: ${needle}`);

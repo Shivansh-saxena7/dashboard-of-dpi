@@ -1,10 +1,14 @@
 // Runs the REAL source of supabase/functions/recycle-stale-leads/index.ts against an in-memory database with a fixed
-// clock. "new" = the same source with only its two reads replaced by lib/recycleSweepReads.ts (patched in memory;
-// the file itself is never changed). No network, no database.
+// clock. "old" = the source as it was live before recycle_reads_mode (v59, commit BASE); "current" = the file in this
+// checkout, run in the mode the settings row says. "new", "ni-after" and "broken-*" = the old source with its reads
+// patched in memory. No network, no database.
 const fs = require("fs");
 const path = require("path");
 const ts = require("typescript");
+const { execFileSync } = require("child_process");
 const root = path.join(__dirname, "..", "..");
+const BASE = "fd52b2c";
+const baseSource = () => execFileSync("git", ["show", `${BASE}:supabase/functions/recycle-stale-leads/index.ts`], { cwd: root, encoding: "utf8", maxBuffer: 1e7 }).replace(/\r\n/g, "\n");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8").replace(/\r\n/g, "\n");
 
 const clock = { now: 0 };
@@ -32,7 +36,13 @@ const SLA_END = '      const slaStatus = holdMode === "enforce" ? slaStatusHeld 
 // variant: "old" | "new" | "ni-after" (the first idea for #4: JUNK filter but leads read first) | "broken-*" (the
 // comparison must notice these)
 function source(variant) {
-  let s = read("supabase/functions/recycle-stale-leads/index.ts");
+  if (variant === "current") {
+    const cur = read("supabase/functions/recycle-stale-leads/index.ts");
+    const end = "        statusByLead.get(lead.id) ?? statusOf(lead, activeHistory, notInterestedAssignedAtByLead);\n";
+    const [k] = between(cur, end, "\n", "status in the loop");
+    return cur.slice(0, k + end.length) + "      (globalThis as any).__trace?.(lead.id, notInterestedCount, slaStatus, slaStatusHeld);\n" + cur.slice(k + end.length);
+  }
+  let s = baseSource();
   const [a] = between(s, SLA_FROM, SLA_END, "status block");
   const slaBlock = s.slice(a, s.indexOf(SLA_END) + SLA_END.length);
   if (variant !== "old") {
@@ -122,7 +132,7 @@ function makeDb(tables, opts = {}) {
     gte(c, v) { this.f.push((r) => get(r, c) != null && cmp(get(r, c), v) >= 0); return this; }
     gt(c, v) { this.f.push((r) => get(r, c) != null && cmp(get(r, c), v) > 0); return this; }
     lte(c, v) { this.f.push((r) => get(r, c) != null && cmp(get(r, c), v) <= 0); return this; }
-    in(c, v) { const s = new Set(v); this.f.push((r) => s.has(get(r, c))); return this; }
+    in(c, v) { this.hasIn = true; const s = new Set(v); this.f.push((r) => s.has(get(r, c))); return this; }
     or(e) {
       const m = /^end_date\.is\.null,end_date\.gte\.(.+)$/.exec(e);
       if (!m) throw new Error(`or ${e}`);
@@ -140,8 +150,9 @@ function makeDb(tables, opts = {}) {
     then(ok, bad) { return Promise.resolve().then(() => this.go()).then(ok, bad); }
     go() {
       if (this.kind !== "select") { log.push([this.kind, this.t, this.v, this.kind === "update" ? this.target ?? null : null]); return { data: null, error: null }; }
-      if (opts.fail?.(this.t, this.cols)) return { data: null, error: { message: "fake failure" }, count: null };
+      if (opts.fail?.(this.t, this.cols, this)) return { data: null, error: { message: "fake failure" }, count: null };
       let rows = rowsOf(this.t).filter((r) => this.f.every((f) => f(r)));
+      if (opts.corrupt) rows = opts.corrupt(this.t, String(this.cols), rows, this); // before the count, like rows missing in the database
       const total = rows.length;
       if (this.r) rows = rows.slice(this.r[0], this.r[1] + 1);
       else rows = rows.slice(0, 1000); // PostgREST cap
