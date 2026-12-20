@@ -20,6 +20,7 @@ import { buildHolderIndex, decideSiblingGuard, guardMode, type PositiveHolder } 
 import { reminderHoldMaxDays, reminderHoldMode } from "../../../lib/reminderHold.ts";
 import { restoreHoldApplies, restoreHoldMode } from "../../../lib/restoreHold.ts";
 import { OWNER_PICK_STATUSES, compareSweepReads, readNotInterestedRows, readPreviousOwners, recycleReadsMode } from "../../../lib/recycleSweepReads.ts";
+import { compareCandidates, readSweepCandidates } from "../../../lib/recycleSweepCandidates.ts";
 
 // Minutes after sla_office_end_time that recycled leads may still be
 // handed out (Option A Phase 1, 2026-10-08). 0 = none.
@@ -518,8 +519,16 @@ serve(withMonitoring("recycle-stale-leads", async () => {
     // Smaller reads (2026-12-19, lib/recycleSweepReads.ts). "off" (also when the setting is missing or unknown) = the
     // reads below exactly as before; "shadow" = decisions from those same reads, the new reads are only compared and
     // counted; "on" = the new reads. The new NOT_INTERESTED read must come before the leads.
-    const readsMode = recycleReadsMode(settings.recycle_reads_mode);
-    const newNotInterested = readsMode === "off" ? null : await readNotInterestedRows(supabase).catch((e) => ({ data: [], error: { message: String(e?.message ?? e) } }));
+    // Pre-filter in the database (2026-12-19, lib/recycleSweepCandidates.ts): "on" = only the leads that could be due are
+    // read, the decisions below are the same. A failed read = the full lists below, as before.
+    const candidatesMode = recycleReadsMode(settings.recycle_candidates_mode);
+    const picked = candidatesMode === "off" ? null : await readSweepCandidates(supabase, onLeaveEmployeeIds);
+    const usePicked = candidatesMode === "on" && !picked.error;
+    if (candidatesMode === "on" && picked.error) {
+      await logAnomaly(supabase, { source: "recycle_candidates", severity: "warning", message: `Recycle sweep read the full lists: the pre-filtered list could not be loaded (${picked.error.message})` });
+    }
+    const readsMode = usePicked ? "on" : recycleReadsMode(settings.recycle_reads_mode);
+    const newNotInterested = usePicked ? { data: picked.notInterested, error: null } : readsMode === "off" ? null : await readNotInterestedRows(supabase).catch((e) => ({ data: [], error: { message: String(e?.message ?? e) } }));
 
     // fetchAllRows (2026-09-21) — this is the nightly staleness/
     // recycling safety net itself; a bare unbounded .select() here
@@ -530,7 +539,7 @@ serve(withMonitoring("recycle-stale-leads", async () => {
     // fetchAllRows for correct paging) is an arbitrary but stable
     // tiebreaker — it doesn't change which leads get swept, only the
     // order pages come back in.
-    const { data: leads, error: leadsError } = await fetchAllRows(
+    const { data: leads, error: leadsError } = usePicked ? { data: picked.leads, error: null } : await fetchAllRows(
       () =>
         supabase
           .from("leads")
@@ -885,6 +894,24 @@ serve(withMonitoring("recycle-stale-leads", async () => {
           severity: "warning",
           message: "Recycle sweep: the smaller reads gave a different answer (shadow, decisions not affected)",
           context: readsSummary
+        });
+      }
+    }
+    let candidatesSummary = null;
+    if (candidatesMode === "shadow") {
+      try {
+        candidatesSummary = compareCandidates({ leads: leads || [], picked, onLeave: onLeaveEmployeeIds, statusOf: (lead, active) => statusOf(lead, active, notInterestedAssignedAtByLead) });
+      } catch (e) {
+        candidatesSummary = { failed: "compare", missed: 0 };
+        console.error("recycle candidates shadow:", e?.message);
+      }
+      console.log(`recycle candidates shadow: ${JSON.stringify(candidatesSummary)}`);
+      if (candidatesSummary.missed) {
+        await logAnomaly(supabase, {
+          source: "recycle_candidates_shadow",
+          severity: "warning",
+          message: "Recycle sweep: the database pre-filter left out leads that are due (shadow, decisions not affected)",
+          context: candidatesSummary
         });
       }
     }
@@ -1827,8 +1854,9 @@ serve(withMonitoring("recycle-stale-leads", async () => {
         junkRefusedSkipped,
         siblingGuard: { mode: siblingGuardMode, events: siblingGuardEvents.length },
         warnedCount,
-        totalChecked: (leads || []).length,
+        totalChecked: usePicked ? picked.total : (leads || []).length,
         ...(readsMode === "off" ? {} : { reads: { mode: readsMode, ...(readsSummary ?? {}) } }),
+        ...(candidatesMode === "off" ? {} : { candidates: { mode: candidatesMode, used: usePicked, sent: picked.leads.length, ...(candidatesSummary ?? {}) } }),
         diagnostics
       }),
       { headers: { "Content-Type": "application/json" } }

@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const ts = require("typescript");
 const { execFileSync } = require("child_process");
+const { pick: pickCandidates } = require("./candidates");
 const root = path.join(__dirname, "..", "..");
 const BASE = "fd52b2c";
 const baseSource = () => execFileSync("git", ["show", `${BASE}:supabase/functions/recycle-stale-leads/index.ts`], { cwd: root, encoding: "utf8", maxBuffer: 1e7 }).replace(/\r\n/g, "\n");
@@ -180,6 +181,7 @@ function makeDb(tables, opts = {}) {
   db.rpc = async (fn, args) => {
     if (fn === "get_working_calendar") return { data: tables.calendar, error: null };
     if (fn === "get_positive_number_holders") return { data: tables.holders || [], error: null };
+    if (fn === "recycle_sweep_candidates") return { data: JSON.parse(JSON.stringify((opts.candidates ?? pickCandidates)(tables, args) ?? null, (k, v) => (k === "leads" && !Array.isArray(v) ? undefined : v))), error: null };
     log.push(["rpc", fn, args]);
     const h = args.p_lead_history_id || args.p_old_lead_history_id;
     const ended = h && (closed.has(h) || opts.isClosed?.(h));
