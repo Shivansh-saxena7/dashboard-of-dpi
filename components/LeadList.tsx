@@ -40,6 +40,7 @@ import { useTodayReminders } from "@/lib/todayReminders";
 import { extraFilterFromParam, extraFilterLeads, EXTRA_FILTER_LABELS, type ExtraFilter } from "@/lib/leadListFilters";
 import { withoutInactivitySkips } from "@/lib/inactivityLate";
 import { useRemindedLeads } from "@/lib/useRemindedLeads";
+import { changedLeadId, LIST_FULL_RELOAD_MS, LIST_PATCH_MAX_IDS, patchList } from "@/lib/listPatch";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { clearNotesCache } from "@/lib/notesCache";
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
@@ -349,19 +350,32 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
     // Egress (2026-12-07): one save fires a leads event AND a lead_history event (often more), and each used to reload
     // the whole list. Events now merge: one reload per burst, REALTIME_RELOAD_DEBOUNCE_MS after the last event (the
-    // breach history only when a lead_history event was in the burst). The reload is the same full read as before.
+    // breach history only when a lead_history event was in the burst).
+    // Egress (2026-12-23): a burst now reads again only the leads its events name (lib/listPatch.ts, same as the Data
+    // list since 18 Dec). The whole list is still reloaded when a lead is not named, when a burst is large, after a
+    // reconnect (events may have been missed) and on the first event 15 minutes after the last full read.
     let reloadTimer: ReturnType<typeof setTimeout> | null = null;
     let breachPending = false;
-    const scheduleReload = (breach: boolean) => {
+    const changed = new Set<string>();
+    let wholeList = false;
+    let joinedOnce = false;
+    const scheduleReload = (breach: boolean, id: string | null) => {
       if (cancelled) return;
       clearNotesCache(); // a change on this employee's leads: no cached notes may be shown stale
 
       if (breach) breachPending = true;
+      if (id) changed.add(id);
+      else wholeList = true;
       if (reloadTimer) clearTimeout(reloadTimer);
       reloadTimer = setTimeout(() => {
         reloadTimer = null;
         if (cancelled) return;
-        loadLeads();
+        const ids = [...changed];
+        const full = wholeList || ids.length > LIST_PATCH_MAX_IDS || Date.now() - lastFullLoadRef.current > LIST_FULL_RELOAD_MS;
+        changed.clear();
+        wholeList = false;
+        if (full) void loadLeads();
+        else if (ids.length > 0) void loadChangedLeads(ids);
         if (breachPending) {
           breachPending = false;
           if (historyTabOpenRef.current) loadSlaBreachHistory();
@@ -375,14 +389,18 @@ export default function LeadList({ employeeId }: LeadListProps) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "leads", filter: `current_owner_id=eq.${employeeId}` },
-        () => scheduleReload(false)
+        (payload) => scheduleReload(false, changedLeadId("leads", payload))
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "lead_history", filter: `employee_id=eq.${employeeId}` },
-        () => scheduleReload(true)
+        (payload) => scheduleReload(true, changedLeadId("lead_history", payload))
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status !== "SUBSCRIBED" || cancelled) return;
+        if (joinedOnce) scheduleReload(false, null);
+        joinedOnce = true;
+      });
 
     return () => {
       cancelled = true;
@@ -402,10 +420,9 @@ export default function LeadList({ employeeId }: LeadListProps) {
   // tap, a saved result, a sweep) keeps the list on screen, so the scroll position never jumps back to the top.
   const loadedOnceRef = useRef(false);
 
-  async function loadLeads() {
-    if (!loadedOnceRef.current) setLoading(true);
-
-    const { data, error } = await supabase
+  // The list's own read: the whole list, or only some of its leads.
+  function leadsQuery() {
+    return supabase
       .from("leads")
       .select(
         `
@@ -448,15 +465,44 @@ export default function LeadList({ employeeId }: LeadListProps) {
       .eq("current_owner_id", employeeId)
       .eq("lead_type", "LEAD")
       .eq("lead_history.employee_id", employeeId)
-      .eq("lead_history.is_active", true)
-      .order("created_at", { ascending: false });
+      .eq("lead_history.is_active", true);
+  }
 
-    if (!error && data) {
-      setLeads(data);
-    }
+  // Reads run one after the other, so an older answer never lands on top of a newer one. A read stuck on a bad network
+  // holds the next one for 10 seconds at most.
+  const readChainRef = useRef<Promise<void>>(Promise.resolve());
+  const lastFullLoadRef = useRef(0);
+  function inOrder(read: () => Promise<void>): Promise<void> {
+    const next = readChainRef.current.then(read, read);
+    readChainRef.current = Promise.race([next.catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, 10_000))]);
+    return next;
+  }
 
-    loadedOnceRef.current = true;
-    setLoading(false);
+  function loadLeads() {
+    if (!loadedOnceRef.current) setLoading(true);
+
+    return inOrder(async () => {
+      const { data, error } = await leadsQuery().order("created_at", { ascending: false });
+
+      if (!error && data) {
+        setLeads(data);
+        lastFullLoadRef.current = Date.now();
+      }
+
+      loadedOnceRef.current = true;
+      setLoading(false);
+    });
+  }
+
+  function loadChangedLeads(ids: string[]) {
+    return inOrder(async () => {
+      const { data, error } = await leadsQuery().in("id", ids).limit(LIST_PATCH_MAX_IDS);
+      if (error || !data) {
+        lastFullLoadRef.current = 0; // not read: the next event reloads the whole list
+        return;
+      }
+      setLeads((prev) => patchList(prev, ids, data));
+    });
   }
 
   // Auto-open after Personal Lead creation (2026-09-23) — awaits the
