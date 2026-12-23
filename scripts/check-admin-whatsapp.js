@@ -171,11 +171,12 @@ check("live counts: one admin-only call, 8 s timeout, v3 shape only, no polling"
   {
     // FRESHNESS TEST: counts read 2 hours ago -> the message says "as of" that read's time, not now; and the
     // 30-minute grace is judged at that time (a click 10 min before the read is still in grace, even 2 hours later).
+    // The whole "as of *time*" is compared: between 2 and 3 PM the plain "2:58 PM" is also inside "12:58 PM" (23 Dec).
     const fr = require(path.join(root, "lib/pendingFreshness.ts"));
     const READ = NOW - 2 * 3600e3;
     const mm = { ...member, not_called_again: ["x1"], due: [], missed: [], reminded: [], snooze: [], visits: [], new_data: [], sla: [row("g", { click: iso(READ - 10 * M), out: iso(READ - 3 * 3600e3) })] };
     const old = fr.messageFromSnapshot(mm, cal, READ);
-    check("freshness: an old read keeps its own 'as of' time", old.includes(w.istClock(READ)) && (w.istClock(READ) === w.istClock(NOW) || !old.includes(w.istClock(NOW))));
+    check("freshness: an old read keeps its own 'as of' time", old.includes(`as of *${w.istClock(READ)}*`) && (w.istClock(READ) === w.istClock(NOW) || !old.includes(`as of *${w.istClock(NOW)}*`)));
     check("freshness: grace is judged at the read time, not at build time", !pg.pendingGroups(mm, cal, READ).some((g) => g.kind === "no_result") && pg.pendingGroups(mm, cal, NOW).some((g) => g.kind === "no_result") && !/calls? need/i.test(old));
     check("freshness: generated_at wins, else the fetch time; 60 s window", fr.dataTime({ generated_at: iso(READ) }, NOW) === Date.parse(iso(READ)) && fr.dataTime({}, NOW) === NOW && fr.isFresh(NOW - 59e3, NOW) && !fr.isFresh(NOW - 61e3, NOW) && !fr.isFresh(null, NOW));
   }
