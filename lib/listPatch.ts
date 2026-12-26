@@ -4,7 +4,8 @@
 
 export const LIST_PATCH_DELAY_MS = 300; // one save fires several events: read once per burst
 export const LIST_PATCH_MAX_IDS = 40; // more than this in one burst (an import, a bulk reassign): reload the whole list
-export const LIST_FULL_RELOAD_MS = 15 * 60 * 1000; // an event this long after the last full read reloads everything
+// Egress (2026-12-26): 15 -> 120 minutes. Page open and reconnect still read the whole list; realtime patches unchanged.
+export const LIST_FULL_RELOAD_MS = 120 * 60 * 1000; // an event this long after the last full read reloads everything
 
 // The lead a realtime event is about; null = not known (a delete, a shortened event): reload the whole list.
 export function changedLeadId(table: "leads" | "lead_history", payload: { new?: unknown } | null | undefined): string | null {

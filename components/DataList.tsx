@@ -208,7 +208,7 @@ export default function DataList({ employeeId }: DataListProps) {
 
     // Egress (2026-12-18): an event reads again only the leads it names (lib/listPatch.ts), once per burst. The whole
     // list is still reloaded when a lead is not named, when a burst is large, after a reconnect (events may have been
-    // missed) and on the first event 15 minutes after the last full read.
+    // missed) and on the first event LIST_FULL_RELOAD_MS (2 h) after the last full read.
     const changed = new Set<string>();
     let wholeList = false;
     let timer: ReturnType<typeof setTimeout> | null = null;

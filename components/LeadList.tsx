@@ -353,7 +353,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
     // breach history only when a lead_history event was in the burst).
     // Egress (2026-12-23): a burst now reads again only the leads its events name (lib/listPatch.ts, same as the Data
     // list since 18 Dec). The whole list is still reloaded when a lead is not named, when a burst is large, after a
-    // reconnect (events may have been missed) and on the first event 15 minutes after the last full read.
+    // reconnect (events may have been missed) and on the first event LIST_FULL_RELOAD_MS (2 h) after the last full read.
     let reloadTimer: ReturnType<typeof setTimeout> | null = null;
     let breachPending = false;
     const changed = new Set<string>();
