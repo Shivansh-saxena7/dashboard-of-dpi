@@ -106,14 +106,53 @@ eq("400 random bursts: same list as a full read", short(shown), short(db));
   uid = null;
   eq("header: signed out = nobody", [await hm.loadMe(), asked], [null, ["u1", "u2"]]);
 
+  // 4b) Short reconnect (2026-12-26): light read, then only what differs; anything unclear = the whole list
+  {
+    const M = 60000;
+    const at = (perf, wall) => ({ perf, wall });
+    eq("gap < 15 min: light read", lp.reconnectNeedsFullRead(at(0, 1e12), at(14 * M, 1e12 + 14 * M)), false);
+    eq("gap >= 15 min: whole list", lp.reconnectNeedsFullRead(at(0, 1e12), at(15 * M, 1e12 + 15 * M)), true);
+    eq("break not measured: whole list", lp.reconnectNeedsFullRead(null, at(1, 1)), true);
+    eq("phone clock moved back: whole list", lp.reconnectNeedsFullRead(at(0, 1e12), at(M, 1e12 - 3600e3)), true);
+    eq("phone clock moved ahead: whole list", lp.reconnectNeedsFullRead(at(0, 1e12), at(M, 1e12 + 3 * 3600e3)), true);
+    eq("steady clock stood still while asleep, wall clock 40 min: whole list", lp.reconnectNeedsFullRead(at(0, 1e12), at(2000, 1e12 + 40 * M)), true);
+    eq("not a number: whole list", lp.reconnectNeedsFullRead(at(NaN, 1), at(1, 2)), true);
+    eq("earlier mark wins (hidden before the channel dropped)", lp.earliestMark(at(50, 5), at(10, 1)).perf, 10);
+    eq("one mark known", [lp.earliestMark(null, at(3, 3)).perf, lp.earliestMark(at(4, 4), null).perf, lp.earliestMark(null, null)], [3, 4, null]);
+
+    const h = (o) => [{ id: "h", call_count: 1, last_activity_at: "t1", paused_until: null, pause_verified_at: null, ...o }];
+    const list = [
+      { id: "a", status: "CONNECTED", board_stage: "FOLLOW_UP", created_at: "3", lead_history: h({}) },
+      { id: "b", status: "NEW", board_stage: "LEADS", created_at: "2", lead_history: h({}) },
+      { id: "c", status: "NEW", board_stage: "LEADS", created_at: "1", lead_history: h({}) },
+    ];
+    const st = (id, o = {}, ho = {}) => ({ i: id, s: o.s ?? list.find((l) => l.id === id)?.status ?? "NEW", b: o.b ?? list.find((l) => l.id === id)?.board_stage ?? "LEADS", lead_history: [{ a: "t1", c: 1, p: null, v: null, ...ho }] });
+    const same = [st("a"), st("b"), st("c")];
+    eq("nothing changed: nothing read", lp.leadsToReadAfterReconnect(list, same), []);
+    eq("owner changed (lead gone from the light read): read it, the patch drops it", lp.leadsToReadAfterReconnect(list, [st("a"), st("c")]), ["b"]);
+    eq("recycled / junk (gone): read it, the patch drops it", lp.leadsToReadAfterReconnect(list, [st("b"), st("c")]), ["a"]);
+    eq("new lead assigned: read it", lp.leadsToReadAfterReconnect(list, [...same, st("n")]), ["n"]);
+    eq("status / stage / activity / calls / pause changed: read those", lp.leadsToReadAfterReconnect(list, [st("a", { s: "NOT_INTERESTED" }), st("b", {}, { a: "t2" }), st("c", {}, { p: "x" })]), ["a", "b", "c"]);
+    eq("fields the list does not show are not compared (Data list)", lp.leadsToReadAfterReconnect([{ id: "d", status: "NEW", board_stage: "LEADS", lead_history: [{ last_activity_at: "t1", call_count: 0 }] }], [{ i: "d", s: "NEW", b: "LEADS", lead_history: [{ a: "t1", c: 0 }] }]), []);
+    eq("light read failed: whole list", [lp.leadsToReadAfterReconnect(list, null), lp.leadsToReadAfterReconnect(list, undefined)], [null, null]);
+    eq("row without id / same id twice: whole list", [lp.leadsToReadAfterReconnect(list, [{ s: "NEW" }]), lp.leadsToReadAfterReconnect(list, [st("a"), st("a")])], [null, null]);
+    eq("capped answer (1000 rows): whole list", lp.leadsToReadAfterReconnect([], Array.from({ length: 1000 }, (_, k) => st("x" + k))), null);
+    eq("41 changed leads: whole list", lp.leadsToReadAfterReconnect([], Array.from({ length: 41 }, (_, k) => st("n" + k))), null);
+    eq("40 changed leads: read the 40", lp.leadsToReadAfterReconnect([], Array.from({ length: 40 }, (_, k) => st("n" + k))).length, 40);
+    // after the patch read, the list is what a full read would give: gone lead dropped, new lead in its place
+    eq("patch after reconnect = full read", lp.patchList(list, ["b", "n"], [{ id: "n", created_at: "2.5" }]).map((l) => l.id), ["a", "n", "c"]);
+  }
+
   // 5) Guards
   const header = read("components/Header.tsx");
   if (/auth\.getUser\(/.test(header) || (header.match(/await loadMe\(\);/g) || []).length !== 5) problems.push("Header: the five lookups go through loadMe()");
   if ((header.match(/if \(!employee( \|\| cancelled)?\) return;/g) || []).length < 4) problems.push("Header: no login = nothing loaded");
   const dl = read("components/DataList.tsx");
-  for (const need of ["if (joinedOnce) schedule(null);", "ids.length > LIST_PATCH_MAX_IDS", "> LIST_FULL_RELOAD_MS", "changed.delete(goneId);", '.in("id", ids).limit(LIST_PATCH_MAX_IDS)'])
+  for (const need of ["if (reconnectNeedsFullRead(since, clockMark())) schedule(null);", "else void syncAfterShortReconnect();", ".limit(STAMP_READ_MAX)", "if (ids === null) void loadLeads();", "ids.length > LIST_PATCH_MAX_IDS", "> LIST_FULL_RELOAD_MS", "changed.delete(goneId);", '.in("id", ids).limit(LIST_PATCH_MAX_IDS)'])
     if (!dl.includes(need)) problems.push(`DataList must include ${need}`);
   const ll = read("components/LeadList.tsx");
+  for (const need of ["if (reconnectNeedsFullRead(since, clockMark())) scheduleReload(false, null);", "else void syncAfterShortReconnect();", ".limit(STAMP_READ_MAX)", "if (ids === null) void loadLeads();"])
+    if (!ll.includes(need)) problems.push(`LeadList must include ${need}`);
   if ((ll.match(/loadSlaBreachHistory\(\)/g) || []).length !== 3 || !ll.includes('if (activeTab === "HISTORY") loadSlaBreachHistory();')) problems.push("LeadList: history rows are read only for the open History tab");
   for (const f of ["lib/employeeCardMode.ts", "lib/adminCardMode.ts", "lib/useGivenLeadContext.ts", "lib/useReassignedJourney.ts"])
     if (!read(f).includes("readEngineSettings()") || read(f).includes('from("lead_engine_settings")')) problems.push(`${f}: settings through readEngineSettings()`);
