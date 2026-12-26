@@ -40,7 +40,7 @@ import { useTodayReminders } from "@/lib/todayReminders";
 import { extraFilterFromParam, extraFilterLeads, EXTRA_FILTER_LABELS, type ExtraFilter } from "@/lib/leadListFilters";
 import { withoutInactivitySkips } from "@/lib/inactivityLate";
 import { useRemindedLeads } from "@/lib/useRemindedLeads";
-import { changedLeadId, LIST_FULL_RELOAD_MS, LIST_PATCH_MAX_IDS, patchList } from "@/lib/listPatch";
+import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_MAX_IDS, patchList, reconnectNeedsFullRead, STAMP_READ_MAX, trackHiddenSince, type ClockMark, type Stamp } from "@/lib/listPatch";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { clearNotesCache } from "@/lib/notesCache";
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
@@ -359,6 +359,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
     const changed = new Set<string>();
     let wholeList = false;
     let joinedOnce = false;
+    let lostAt: ClockMark | null = null; // when the channel stopped listening (phone clocks)
     const scheduleReload = (breach: boolean, id: string | null) => {
       if (cancelled) return;
       clearNotesCache(); // a change on this employee's leads: no cached notes may be shown stale
@@ -397,8 +398,19 @@ export default function LeadList({ employeeId }: LeadListProps) {
         (payload) => scheduleReload(true, changedLeadId("lead_history", payload))
       )
       .subscribe((status) => {
-        if (status !== "SUBSCRIBED" || cancelled) return;
-        if (joinedOnce) scheduleReload(false, null);
+        if (cancelled) return;
+        if (status !== "SUBSCRIBED") {
+          if (joinedOnce && !lostAt) lostAt = clockMark();
+          return;
+        }
+        if (joinedOnce) {
+          // Egress (2026-12-26): back after a short break = light read of what changed; a break of 15 min or more,
+          // or one that cannot be measured, = the whole list as before.
+          const since = earliestMark(lostAt, hiddenAtRef.current);
+          lostAt = null;
+          if (reconnectNeedsFullRead(since, clockMark())) scheduleReload(false, null);
+          else void syncAfterShortReconnect();
+        }
         joinedOnce = true;
       });
 
@@ -502,6 +514,31 @@ export default function LeadList({ employeeId }: LeadListProps) {
         return;
       }
       setLeads((prev) => patchList(prev, ids, data));
+    });
+  }
+
+  // Egress (2026-12-26): after a short realtime break, ids and a few fields (short column names) instead of the whole
+  // list; only the leads that differ are read again. No answer or anything unclear = the whole list.
+  const leadsRef = useRef(leads);
+  leadsRef.current = leads;
+  const hiddenAtRef = useRef<ClockMark | null>(null);
+  useEffect(() => trackHiddenSince(hiddenAtRef), []);
+  function stampQuery() {
+    return supabase
+      .from("leads")
+      .select("i:id, s:status, b:board_stage, lead_history!inner(a:last_activity_at, c:call_count, p:paused_until, v:pause_verified_at)")
+      .eq("current_owner_id", employeeId)
+      .eq("lead_type", "LEAD")
+      .eq("lead_history.employee_id", employeeId)
+      .eq("lead_history.is_active", true)
+      .limit(STAMP_READ_MAX);
+  }
+  function syncAfterShortReconnect() {
+    return inOrder(async () => {
+      const { data, error } = await stampQuery();
+      const ids = error ? null : leadsToReadAfterReconnect(leadsRef.current, data as Stamp[] | null);
+      if (ids === null) void loadLeads();
+      else if (ids.length > 0) void loadChangedLeads(ids);
     });
   }
 

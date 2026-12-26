@@ -34,3 +34,89 @@ export function patchList<T extends Row>(list: T[], askedIds: readonly string[],
   }
   return next;
 }
+
+// Egress (2026-12-26): after a short realtime disconnect the whole list is not read again. A light read (ids and a few
+// fields, columns aliased short) is compared with the list on screen; only the leads that differ are read again
+// (patchList). A disconnect of RECONNECT_FULL_AFTER_MS or more, or anything unclear, reads the whole list as before.
+export const RECONNECT_FULL_AFTER_MS = 15 * 60 * 1000;
+export const STAMP_READ_MAX = 1000; // PostgREST returns 1000 rows at most: a full answer means "maybe more", read all
+
+// A moment on the phone's two clocks: the steady one (performance.now, not moved by clock changes) and the wall clock.
+export type ClockMark = { perf: number; wall: number };
+export function clockMark(): ClockMark {
+  return { perf: typeof performance !== "undefined" ? performance.now() : 0, wall: Date.now() };
+}
+
+// How long the list was not listening, measured on the phone only. The larger of the two clocks is used (the steady
+// clock may stand still while the phone sleeps; the wall clock may be wrong). Unknown, negative or not a number on
+// either clock = null: read the whole list.
+export function reconnectGapMs(since: ClockMark | null, now: ClockMark): number | null {
+  if (!since) return null;
+  const perf = now.perf - since.perf, wall = now.wall - since.wall;
+  if (!Number.isFinite(perf) || !Number.isFinite(wall) || perf < 0 || wall < 0) return null;
+  return Math.max(perf, wall);
+}
+export function reconnectNeedsFullRead(since: ClockMark | null, now: ClockMark): boolean {
+  const gap = reconnectGapMs(since, now);
+  return gap === null || gap >= RECONNECT_FULL_AFTER_MS;
+}
+
+// Light read row: i = lead id, s = status, b = board stage, lead_history[0]: a = last_activity_at, c = call_count,
+// p = paused_until, v = pause_verified_at (p / v only where the list itself shows them).
+export type Stamp = { i?: unknown; s?: unknown; b?: unknown; lead_history?: { a?: unknown; c?: unknown; p?: unknown; v?: unknown }[] | null };
+type StampRow = { id: string; status?: unknown; board_stage?: unknown; lead_history?: Record<string, unknown>[] | null };
+const STAMP_FIELDS: [keyof Stamp & string, string][] = [["s", "status"], ["b", "board_stage"]];
+const STAMP_HISTORY_FIELDS: [string, string][] = [["a", "last_activity_at"], ["c", "call_count"], ["p", "paused_until"], ["v", "pause_verified_at"]];
+
+// The leads to read again after a short disconnect: new ones, ones that left the list (owner changed, recycled, junk:
+// the patch read does not return them, so patchList drops them) and ones whose fields differ. null = read the whole list
+// (no answer, a capped answer, a row without an id, the same id twice, or more than LIST_PATCH_MAX_IDS leads).
+export function leadsToReadAfterReconnect(list: readonly StampRow[], stamps: readonly Stamp[] | null | undefined): string[] | null {
+  if (!Array.isArray(stamps) || stamps.length >= STAMP_READ_MAX) return null;
+  const onScreen = new Map(list.map((l) => [l.id, l]));
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const st of stamps) {
+    const id = st?.i;
+    if (typeof id !== "string" || !id || seen.has(id)) return null;
+    seen.add(id);
+    const row = onScreen.get(id);
+    if (!row) { ids.push(id); continue; }
+    const h = (row.lead_history || [])[0] || {};
+    const sh = (st.lead_history || [])[0] || {};
+    const differs =
+      STAMP_FIELDS.some(([k, f]) => (row as Record<string, unknown>)[f] !== undefined && (row as Record<string, unknown>)[f] !== (st as Record<string, unknown>)[k]) ||
+      STAMP_HISTORY_FIELDS.some(([k, f]) => h[f] !== undefined && (h[f] ?? null) !== ((sh as Record<string, unknown>)[k] ?? null));
+    if (differs) ids.push(id);
+  }
+  for (const id of onScreen.keys()) if (!seen.has(id)) ids.push(id);
+  return ids.length > LIST_PATCH_MAX_IDS ? null : ids;
+}
+
+// The earlier of two marks (the longer break), or the one that is known.
+export function earliestMark(a: ClockMark | null, b: ClockMark | null): ClockMark | null {
+  if (!a) return b;
+  if (!b) return a;
+  return a.perf <= b.perf ? a : b;
+}
+
+// When the page went into the background (a phone screen off, another app). Kept for 2 minutes after it is back, the
+// time a realtime reconnect takes; then forgotten, so an old break is never counted for a later reconnect.
+export const HIDDEN_MARK_KEEP_MS = 2 * 60 * 1000;
+export function trackHiddenSince(ref: { current: ClockMark | null }): () => void {
+  if (typeof document === "undefined") return () => {};
+  let forget: ReturnType<typeof setTimeout> | null = null;
+  const onChange = () => {
+    if (forget) { clearTimeout(forget); forget = null; }
+    if (document.visibilityState === "hidden") {
+      if (!ref.current) ref.current = clockMark();
+    } else {
+      forget = setTimeout(() => { ref.current = null; forget = null; }, HIDDEN_MARK_KEEP_MS);
+    }
+  };
+  document.addEventListener("visibilitychange", onChange);
+  return () => {
+    document.removeEventListener("visibilitychange", onChange);
+    if (forget) clearTimeout(forget);
+  };
+}
