@@ -62,11 +62,12 @@ export function reconnectNeedsFullRead(since: ClockMark | null, now: ClockMark):
 }
 
 // Light read row: i = lead id, s = status, b = board stage, lead_history[0]: a = last_activity_at, c = call_count,
-// p = paused_until, v = pause_verified_at (p / v only where the list itself shows them).
-export type Stamp = { i?: unknown; s?: unknown; b?: unknown; lead_history?: { a?: unknown; c?: unknown; p?: unknown; v?: unknown }[] | null };
+// p = paused_until, v = pause_verified_at (p / v only where the list itself shows them), h = assignment id (a lead
+// given away and back gets a new assignment, so it is read again).
+export type Stamp = { i?: unknown; s?: unknown; b?: unknown; lead_history?: { a?: unknown; c?: unknown; p?: unknown; v?: unknown; h?: unknown }[] | null };
 type StampRow = { id: string; status?: unknown; board_stage?: unknown; lead_history?: Record<string, unknown>[] | null };
 const STAMP_FIELDS: [keyof Stamp & string, string][] = [["s", "status"], ["b", "board_stage"]];
-const STAMP_HISTORY_FIELDS: [string, string][] = [["a", "last_activity_at"], ["c", "call_count"], ["p", "paused_until"], ["v", "pause_verified_at"]];
+const STAMP_HISTORY_FIELDS: [string, string][] = [["a", "last_activity_at"], ["c", "call_count"], ["p", "paused_until"], ["v", "pause_verified_at"], ["h", "id"]];
 
 // The leads to read again after a short disconnect: new ones, ones that left the list (owner changed, recycled, junk:
 // the patch read does not return them, so patchList drops them) and ones whose fields differ. null = read the whole list
@@ -119,4 +120,36 @@ export function trackHiddenSince(ref: { current: ClockMark | null }): () => void
     document.removeEventListener("visibilitychange", onChange);
     if (forget) clearTimeout(forget);
   };
+}
+
+// Egress Cut 4 (2026-12-27): the list kept for coming back to the page (Home <-> Leads <-> Data). JS memory only, never
+// localStorage / IndexedDB: a reload, closing the tab or a logout drops it. Taken once; used only when the page was
+// away less than RECONNECT_FULL_AFTER_MS, the last whole read is under LIST_FULL_RELOAD_MS old, and at leaving the
+// list was in step (realtime listening, no event waiting, no read running). The caller then runs the light stamp
+// read, which re-reads only what changed; anything unclear there reads the whole list.
+export type KeptList<T> = { rows: T[]; syncedAt: ClockMark; fullAt: number };
+const keptLists = new Map<string, KeptList<unknown>>();
+export function keepList<T>(key: string, rows: T[], syncedAt: ClockMark | null, fullAt: number): void {
+  keptLists.delete(key);
+  if (!syncedAt || !(fullAt > 0) || !Array.isArray(rows)) return;
+  keptLists.set(key, { rows, syncedAt, fullAt });
+}
+export function takeKeptList<T>(key: string, now: ClockMark, nowMs: number = Date.now()): KeptList<T> | null {
+  const kept = keptLists.get(key);
+  keptLists.delete(key);
+  if (!kept || reconnectNeedsFullRead(kept.syncedAt, now)) return null;
+  const age = nowMs - kept.fullAt;
+  if (!(age >= 0 && age < LIST_FULL_RELOAD_MS)) return null;
+  return kept as KeptList<T>;
+}
+export function clearKeptLists(): void {
+  keptLists.clear();
+}
+// When the kept list was last surely in step; null = do not keep it.
+export function syncedAtOnLeave(
+  o: { joined: boolean; loaded: boolean; pending: boolean; readsRunning: number; lostAt: ClockMark | null; hiddenAt: ClockMark | null },
+  now: ClockMark
+): ClockMark | null {
+  if (!o.joined || !o.loaded || o.pending || o.readsRunning > 0) return null;
+  return earliestMark(o.lostAt, o.hiddenAt) ?? now;
 }

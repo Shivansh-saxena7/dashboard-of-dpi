@@ -26,7 +26,8 @@ import { normalizeMobile } from "@/lib/normalizeMobile";
 import { istDateStringToRangeStartUTC, istDateStringToRangeEndUTC } from "@/lib/istTime";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { clearNotesCache } from "@/lib/notesCache";
-import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_DELAY_MS, LIST_PATCH_MAX_IDS, patchList, reconnectNeedsFullRead, STAMP_READ_MAX, trackHiddenSince, type ClockMark, type Stamp } from "@/lib/listPatch";
+import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_DELAY_MS, LIST_PATCH_MAX_IDS, keepList, patchList, reconnectNeedsFullRead, STAMP_READ_MAX, syncedAtOnLeave, takeKeptList, trackHiddenSince, type ClockMark, type Stamp } from "@/lib/listPatch";
+import { clearKeptListsOnSignOut } from "@/lib/keptListsSignOut";
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
 import ReassignedJourneySheet from "./ReassignedJourneySheet";
 import { useNeedsYourCall } from "@/lib/useNeedsYourCall";
@@ -147,7 +148,20 @@ export default function DataList({ employeeId }: DataListProps) {
   }
 
   useEffect(() => {
-    loadLeads();
+    // Egress Cut 4 (2026-12-27): back on this page soon after leaving it = the kept list at once, then the light read.
+    clearKeptListsOnSignOut();
+    const kept = takeKeptList(`DATA:${employeeId}`, clockMark());
+    if (kept) {
+      leadsRef.current = kept.rows;
+      setLeads(kept.rows);
+      lastFullLoadRef.current = kept.fullAt;
+      loadedOnceRef.current = true;
+      setLoading(false);
+      void syncAfterShortReconnect();
+    } else {
+      loadLeads();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employeeId]);
 
   // Scroll-to-called-lead (2026-09-16) — same as LeadList.tsx's own,
@@ -281,6 +295,15 @@ export default function DataList({ employeeId }: DataListProps) {
 
     return () => {
       cancelled = true;
+      keepList(
+        `DATA:${employeeId}`,
+        leadsRef.current,
+        syncedAtOnLeave(
+          { joined: joinedOnce, loaded: loadedOnceRef.current, pending: !!timer || changed.size > 0 || wholeList, readsRunning: readsRunningRef.current, lostAt, hiddenAt: hiddenAtRef.current },
+          clockMark()
+        ),
+        lastFullLoadRef.current
+      );
       if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
@@ -346,8 +369,12 @@ export default function DataList({ employeeId }: DataListProps) {
   // holds the next one for 10 seconds at most.
   const readChainRef = useRef<Promise<void>>(Promise.resolve());
   const lastFullLoadRef = useRef(0);
+  const readsRunningRef = useRef(0);
   function inOrder(read: () => Promise<void>): Promise<void> {
-    const next = readChainRef.current.then(read, read);
+    readsRunningRef.current += 1;
+    const next = readChainRef.current.then(read, read).finally(() => {
+      readsRunningRef.current -= 1;
+    });
     readChainRef.current = Promise.race([next.catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, 10_000))]);
     return next;
   }
@@ -388,7 +415,7 @@ export default function DataList({ employeeId }: DataListProps) {
   function stampQuery() {
     return supabase
       .from("leads")
-      .select("i:id, s:status, b:board_stage, lead_history!inner(a:last_activity_at, c:call_count)")
+      .select("i:id, s:status, b:board_stage, lead_history!inner(a:last_activity_at, c:call_count, h:id)")
       .eq("current_owner_id", employeeId)
       .eq("lead_type", "DATA")
       .eq("lead_history.employee_id", employeeId)

@@ -126,7 +126,7 @@ eq("400 random bursts: same list as a full read", short(shown), short(db));
       { id: "b", status: "NEW", board_stage: "LEADS", created_at: "2", lead_history: h({}) },
       { id: "c", status: "NEW", board_stage: "LEADS", created_at: "1", lead_history: h({}) },
     ];
-    const st = (id, o = {}, ho = {}) => ({ i: id, s: o.s ?? list.find((l) => l.id === id)?.status ?? "NEW", b: o.b ?? list.find((l) => l.id === id)?.board_stage ?? "LEADS", lead_history: [{ a: "t1", c: 1, p: null, v: null, ...ho }] });
+    const st = (id, o = {}, ho = {}) => ({ i: id, s: o.s ?? list.find((l) => l.id === id)?.status ?? "NEW", b: o.b ?? list.find((l) => l.id === id)?.board_stage ?? "LEADS", lead_history: [{ a: "t1", c: 1, p: null, v: null, h: "h", ...ho }] });
     const same = [st("a"), st("b"), st("c")];
     eq("nothing changed: nothing read", lp.leadsToReadAfterReconnect(list, same), []);
     eq("owner changed (lead gone from the light read): read it, the patch drops it", lp.leadsToReadAfterReconnect(list, [st("a"), st("c")]), ["b"]);
@@ -143,15 +143,49 @@ eq("400 random bursts: same list as a full read", short(shown), short(db));
     eq("patch after reconnect = full read", lp.patchList(list, ["b", "n"], [{ id: "n", created_at: "2.5" }]).map((l) => l.id), ["a", "n", "c"]);
   }
 
+  // 4b) Cut 4 (27 Dec): kept list when coming back to the page
+  {
+    const m = (min) => ({ perf: min * 60000, wall: 1e12 + min * 60000 });
+    const H = (id, hid) => ({ id, status: "NEW", board_stage: "LEADS", lead_history: [{ id: hid, last_activity_at: "t", call_count: 1 }] });
+    const S = (id, hid) => ({ i: id, s: "NEW", b: "LEADS", lead_history: [{ a: "t", c: 1, h: hid }] });
+    eq("same assignment: nothing to read", lp.leadsToReadAfterReconnect([H("a", "h1")], [S("a", "h1")]), []);
+    eq("given away and back (new assignment): read it", lp.leadsToReadAfterReconnect([H("a", "h1")], [S("a", "h2")]), ["a"]);
+    const now = 1e12 + 60 * 60000;
+    lp.keepList("DATA:e1", [1, 2], m(10), now - 30 * 60000);
+    eq("back after 5 min: kept list", (lp.takeKeptList("DATA:e1", m(15), now) || {}).rows, [1, 2]);
+    eq("kept list is used once", lp.takeKeptList("DATA:e1", m(15), now), null);
+    lp.keepList("DATA:e1", [1], m(10), now - 30 * 60000);
+    eq("other employee / other list: nothing", [lp.takeKeptList("DATA:e2", m(11), now), lp.takeKeptList("LEAD:e1", m(11), now)], [null, null]);
+    eq("back after 15 min: whole list", lp.takeKeptList("DATA:e1", m(25), now), null);
+    lp.keepList("DATA:e1", [1], m(10), now - 120 * 60000);
+    eq("last whole read 2 h old: whole list", lp.takeKeptList("DATA:e1", m(11), now), null);
+    lp.keepList("DATA:e1", [1], m(10), now + 60000);
+    eq("whole-read time in the future: whole list", lp.takeKeptList("DATA:e1", m(11), now), null);
+    lp.keepList("DATA:e1", [1], null, now);
+    eq("not in step at leaving: not kept", lp.takeKeptList("DATA:e1", m(11), now), null);
+    lp.keepList("DATA:e1", [1], m(10), 0);
+    eq("never read whole: not kept", lp.takeKeptList("DATA:e1", m(11), now), null);
+    lp.keepList("DATA:e1", [1], m(10), now - 60000);
+    lp.clearKeptLists();
+    eq("logout clears kept lists", lp.takeKeptList("DATA:e1", m(11), now), null);
+    eq("phone clock jumped back: whole list", (lp.keepList("DATA:e1", [1], m(10), now - 60000), lp.takeKeptList("DATA:e1", { perf: m(5).perf, wall: m(11).wall }, now)), null);
+    const ok = { joined: true, loaded: true, pending: false, readsRunning: 0, lostAt: null, hiddenAt: null };
+    eq("in step at leaving: now", lp.syncedAtOnLeave(ok, m(20)), m(20));
+    eq("not joined / not loaded / event waiting / read running: not kept", [
+      lp.syncedAtOnLeave({ ...ok, joined: false }, m(20)), lp.syncedAtOnLeave({ ...ok, loaded: false }, m(20)),
+      lp.syncedAtOnLeave({ ...ok, pending: true }, m(20)), lp.syncedAtOnLeave({ ...ok, readsRunning: 1 }, m(20))], [null, null, null, null]);
+    eq("realtime lost / page hidden before leaving: counted from then", [lp.syncedAtOnLeave({ ...ok, lostAt: m(3) }, m(20)), lp.syncedAtOnLeave({ ...ok, lostAt: m(8), hiddenAt: m(4) }, m(20))], [m(3), m(4)]);
+  }
+
   // 5) Guards
   const header = read("components/Header.tsx");
   if (/auth\.getUser\(/.test(header) || (header.match(/await loadMe\(\);/g) || []).length !== 5) problems.push("Header: the five lookups go through loadMe()");
   if ((header.match(/if \(!employee( \|\| cancelled)?\) return;/g) || []).length < 4) problems.push("Header: no login = nothing loaded");
   const dl = read("components/DataList.tsx");
-  for (const need of ["if (reconnectNeedsFullRead(since, clockMark())) schedule(null);", "else void syncAfterShortReconnect();", ".limit(STAMP_READ_MAX)", "if (ids === null) void loadLeads();", "ids.length > LIST_PATCH_MAX_IDS", "> LIST_FULL_RELOAD_MS", "changed.delete(goneId);", '.in("id", ids).limit(LIST_PATCH_MAX_IDS)'])
+  for (const need of ["if (reconnectNeedsFullRead(since, clockMark())) schedule(null);", "else void syncAfterShortReconnect();", ".limit(STAMP_READ_MAX)", "if (ids === null) void loadLeads();", "ids.length > LIST_PATCH_MAX_IDS", "> LIST_FULL_RELOAD_MS", "changed.delete(goneId);", '.in("id", ids).limit(LIST_PATCH_MAX_IDS)', "const kept = takeKeptList(`DATA:${employeeId}`, clockMark());", "keepList(", "lead_history!inner(a:last_activity_at, c:call_count, h:id)"])
     if (!dl.includes(need)) problems.push(`DataList must include ${need}`);
   const ll = read("components/LeadList.tsx");
-  for (const need of ["if (reconnectNeedsFullRead(since, clockMark())) scheduleReload(false, null);", "else void syncAfterShortReconnect();", ".limit(STAMP_READ_MAX)", "if (ids === null) void loadLeads();"])
+  for (const need of ["if (reconnectNeedsFullRead(since, clockMark())) scheduleReload(false, null);", "else void syncAfterShortReconnect();", ".limit(STAMP_READ_MAX)", "if (ids === null) void loadLeads();", "const kept = takeKeptList(`LEAD:${employeeId}`, clockMark());", "keepList(", "v:pause_verified_at, h:id)"])
     if (!ll.includes(need)) problems.push(`LeadList must include ${need}`);
   if ((ll.match(/loadSlaBreachHistory\(\)/g) || []).length !== 3 || !ll.includes('if (activeTab === "HISTORY") loadSlaBreachHistory();')) problems.push("LeadList: history rows are read only for the open History tab");
   for (const f of ["lib/employeeCardMode.ts", "lib/adminCardMode.ts", "lib/useGivenLeadContext.ts", "lib/useReassignedJourney.ts"])

@@ -40,7 +40,8 @@ import { useTodayReminders } from "@/lib/todayReminders";
 import { extraFilterFromParam, extraFilterLeads, EXTRA_FILTER_LABELS, type ExtraFilter } from "@/lib/leadListFilters";
 import { withoutInactivitySkips } from "@/lib/inactivityLate";
 import { useRemindedLeads } from "@/lib/useRemindedLeads";
-import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_MAX_IDS, patchList, reconnectNeedsFullRead, STAMP_READ_MAX, trackHiddenSince, type ClockMark, type Stamp } from "@/lib/listPatch";
+import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_MAX_IDS, keepList, patchList, reconnectNeedsFullRead, STAMP_READ_MAX, syncedAtOnLeave, takeKeptList, trackHiddenSince, type ClockMark, type Stamp } from "@/lib/listPatch";
+import { clearKeptListsOnSignOut } from "@/lib/keptListsSignOut";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { clearNotesCache } from "@/lib/notesCache";
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
@@ -221,8 +222,21 @@ export default function LeadList({ employeeId }: LeadListProps) {
   const handleQuickDial = useCallback(() => setQuickDialOpen(true), []);
 
   useEffect(() => {
-    loadLeads();
+    // Egress Cut 4 (2026-12-27): back on this page soon after leaving it = the kept list at once, then the light read.
+    clearKeptListsOnSignOut();
+    const kept = takeKeptList(`LEAD:${employeeId}`, clockMark());
+    if (kept) {
+      leadsRef.current = kept.rows;
+      setLeads(kept.rows);
+      lastFullLoadRef.current = kept.fullAt;
+      loadedOnceRef.current = true;
+      setLoading(false);
+      void syncAfterShortReconnect();
+    } else {
+      loadLeads();
+    }
     loadHistoryCount();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employeeId]);
 
   // The History tab reads its rows each time it is opened.
@@ -416,6 +430,15 @@ export default function LeadList({ employeeId }: LeadListProps) {
 
     return () => {
       cancelled = true;
+      keepList(
+        `LEAD:${employeeId}`,
+        leadsRef.current,
+        syncedAtOnLeave(
+          { joined: joinedOnce, loaded: loadedOnceRef.current, pending: !!reloadTimer || changed.size > 0 || wholeList, readsRunning: readsRunningRef.current, lostAt, hiddenAt: hiddenAtRef.current },
+          clockMark()
+        ),
+        lastFullLoadRef.current
+      );
       if (reloadTimer) clearTimeout(reloadTimer);
       supabase.removeChannel(channel);
     };
@@ -484,8 +507,12 @@ export default function LeadList({ employeeId }: LeadListProps) {
   // holds the next one for 10 seconds at most.
   const readChainRef = useRef<Promise<void>>(Promise.resolve());
   const lastFullLoadRef = useRef(0);
+  const readsRunningRef = useRef(0);
   function inOrder(read: () => Promise<void>): Promise<void> {
-    const next = readChainRef.current.then(read, read);
+    readsRunningRef.current += 1;
+    const next = readChainRef.current.then(read, read).finally(() => {
+      readsRunningRef.current -= 1;
+    });
     readChainRef.current = Promise.race([next.catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, 10_000))]);
     return next;
   }
@@ -526,7 +553,7 @@ export default function LeadList({ employeeId }: LeadListProps) {
   function stampQuery() {
     return supabase
       .from("leads")
-      .select("i:id, s:status, b:board_stage, lead_history!inner(a:last_activity_at, c:call_count, p:paused_until, v:pause_verified_at)")
+      .select("i:id, s:status, b:board_stage, lead_history!inner(a:last_activity_at, c:call_count, p:paused_until, v:pause_verified_at, h:id)")
       .eq("current_owner_id", employeeId)
       .eq("lead_type", "LEAD")
       .eq("lead_history.employee_id", employeeId)
