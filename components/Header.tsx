@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,9 @@ import { Bell, LogOut, X, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import NotificationModal from "./NotificationModal";
+
+// Egress (27 Dec): last 20 notifications in the bell list (was 50).
+const NOTIFICATION_LIST_LIMIT = 20;
 import { showFocusReminderToast } from "./FocusReminderToast";
 import { FOCUS_REMINDER_TYPES } from "@/lib/focusReminders";
 import { loadMe } from "@/lib/headerMe";
@@ -53,6 +56,13 @@ export default function Header() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  // Egress (27 Dec): the list is read only when the bell is opened, and a live
+  // INSERT re-reads it only while the list is open. Badge count, celebrations
+  // and focus toasts come from the realtime payload, not from this list.
+  const showNotificationsRef = useRef(false);
+  useEffect(() => {
+    showNotificationsRef.current = showNotifications;
+  }, [showNotifications]);
 
   // --- Booking Celebration (Feature 3) ---
   const [celebrationQueue, setCelebrationQueue] = useState<CelebrationQueueItem[]>([]);
@@ -126,7 +136,7 @@ useEffect(() => {
           async (payload) => {
             if (payload.new?.employee_id !== employee.id) return;
             setUnreadCount((prev) => prev + 1);
-            await loadNotifications();
+            if (showNotificationsRef.current) await loadNotifications();
 
             // Booking Celebration — reuses this same subscription
             // rather than opening a second one (this already fires
@@ -383,7 +393,7 @@ useEffect(() => {
       .select("*, related_lead:leads!notification_related_lead_id_fkey(id, name, mobile, lead_type, current_owner_id)")
       .eq("employee_id", employee.id)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(NOTIFICATION_LIST_LIMIT);
 
     setNotifications(data || []);
   };
