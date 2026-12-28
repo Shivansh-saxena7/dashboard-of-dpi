@@ -5,7 +5,7 @@
 export const LIST_PATCH_DELAY_MS = 300; // one save fires several events: read once per burst
 export const LIST_PATCH_MAX_IDS = 40; // more than this in one burst (an import, a bulk reassign): reload the whole list
 // Egress (2026-12-26): 15 -> 120 minutes. Page open and reconnect still read the whole list; realtime patches unchanged.
-export const LIST_FULL_RELOAD_MS = 120 * 60 * 1000; // an event this long after the last full read reloads everything
+export const LIST_FULL_RELOAD_MS = 360 * 60 * 1000; // egress (28 Dec): 6 h, was 2 h. An event this long after the last full read reloads everything
 
 // The lead a realtime event is about; null = not known (a delete, a shortened event): reload the whole list.
 export function changedLeadId(table: "leads" | "lead_history", payload: { new?: unknown } | null | undefined): string | null {
@@ -38,7 +38,7 @@ export function patchList<T extends Row>(list: T[], askedIds: readonly string[],
 // Egress (2026-12-26): after a short realtime disconnect the whole list is not read again. A light read (ids and a few
 // fields, columns aliased short) is compared with the list on screen; only the leads that differ are read again
 // (patchList). A disconnect of RECONNECT_FULL_AFTER_MS or more, or anything unclear, reads the whole list as before.
-export const RECONNECT_FULL_AFTER_MS = 15 * 60 * 1000;
+export const RECONNECT_FULL_AFTER_MS = 60 * 60 * 1000; // egress (28 Dec): 60 min, was 15
 export const STAMP_READ_MAX = 1000; // PostgREST returns 1000 rows at most: a full answer means "maybe more", read all
 
 // A moment on the phone's two clocks: the steady one (performance.now, not moved by clock changes) and the wall clock.
