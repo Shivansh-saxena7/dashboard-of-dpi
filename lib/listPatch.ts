@@ -39,7 +39,24 @@ export function patchList<T extends Row>(list: T[], askedIds: readonly string[],
 // fields, columns aliased short) is compared with the list on screen; only the leads that differ are read again
 // (patchList). A disconnect of RECONNECT_FULL_AFTER_MS or more, or anything unclear, reads the whole list as before.
 export const RECONNECT_FULL_AFTER_MS = 15 * 60 * 1000;
-export const STAMP_READ_MAX = 1000; // PostgREST returns 1000 rows at most: a full answer means "maybe more", read all
+export const STAMP_PAGE_ROWS = 1000; // PostgREST returns 1000 rows at most: a full page means "maybe more"
+export const STAMP_MAX_PAGES = 3; // Egress B (2026-12-28): lists up to 2,999 leads get the light read in pages; bigger = whole list
+export const STAMP_READ_MAX = STAMP_PAGE_ROWS * STAMP_MAX_PAGES;
+// Reads the light rows page by page (ordered by id). null = an error, or still more after the last page: read the whole
+// list. A row that moved between pages shows up twice (leadsToReadAfterReconnect then reads the whole list) or is
+// missing (it is then read again by the patch), so a page shift never leaves a wrong card.
+export async function readStampPages(
+  readPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<Stamp[] | null> {
+  const all: Stamp[] = [];
+  for (let page = 0; page < STAMP_MAX_PAGES; page++) {
+    const { data, error } = await readPage(page * STAMP_PAGE_ROWS, (page + 1) * STAMP_PAGE_ROWS - 1);
+    if (error || !Array.isArray(data)) return null;
+    all.push(...(data as Stamp[]));
+    if (data.length < STAMP_PAGE_ROWS) return all;
+  }
+  return null;
+}
 
 // A moment on the phone's two clocks: the steady one (performance.now, not moved by clock changes) and the wall clock.
 export type ClockMark = { perf: number; wall: number };

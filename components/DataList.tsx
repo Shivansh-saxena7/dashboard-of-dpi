@@ -26,8 +26,13 @@ import { normalizeMobile } from "@/lib/normalizeMobile";
 import { istDateStringToRangeStartUTC, istDateStringToRangeEndUTC } from "@/lib/istTime";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { clearNotesCache } from "@/lib/notesCache";
-import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_DELAY_MS, LIST_PATCH_MAX_IDS, keepList, patchList, reconnectNeedsFullRead, STAMP_READ_MAX, syncedAtOnLeave, takeKeptList, trackHiddenSince, type ClockMark, type Stamp } from "@/lib/listPatch";
+import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_DELAY_MS, LIST_PATCH_MAX_IDS, keepList, patchList, readStampPages, reconnectNeedsFullRead, syncedAtOnLeave, takeKeptList, trackHiddenSince, type ClockMark } from "@/lib/listPatch";
 import { clearKeptListsOnSignOut } from "@/lib/keptListsSignOut";
+import { DATA_HISTORY_KEYS, DATA_LEAD_KEYS, expandRows, shortSelect } from "@/lib/shortKeys";
+
+// The Data list rows in their usual shape (see lib/shortKeys.ts).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const expandDataRows = (rows: unknown) => expandRows<any>(rows, DATA_LEAD_KEYS, DATA_HISTORY_KEYS);
 import { useReassignedJourney } from "@/lib/useReassignedJourney";
 import ReassignedJourneySheet from "./ReassignedJourneySheet";
 import { useNeedsYourCall } from "@/lib/useNeedsYourCall";
@@ -338,27 +343,8 @@ export default function DataList({ employeeId }: DataListProps) {
   function dataLeadsQuery() {
     return supabase
       .from("leads")
-      .select(
-        `
-        id,
-        name,
-        mobile,
-        source,
-        status,
-        board_stage,
-        created_at,
-        lead_history!inner (
-          id,
-          call_count,
-          assigned_at,
-          first_call_at,
-          first_whatsapp_at,
-          outcome_at,
-          last_activity_at,
-          last_call_click_at
-        )
-      `
-      )
+      // Egress A′ (2026-12-28): same columns as before under one-letter names, expanded back by expandDataRows.
+      .select(shortSelect(DATA_LEAD_KEYS, DATA_HISTORY_KEYS))
       .eq("current_owner_id", employeeId)
       .eq("lead_type", "DATA")
       .eq("lead_history.employee_id", employeeId)
@@ -386,7 +372,7 @@ export default function DataList({ employeeId }: DataListProps) {
       const { data, error } = await dataLeadsQuery().order("created_at", { ascending: false });
 
       if (!error && data) {
-        setLeads(data);
+        setLeads(expandDataRows(data));
         lastFullLoadRef.current = Date.now();
       }
 
@@ -402,7 +388,7 @@ export default function DataList({ employeeId }: DataListProps) {
         lastFullLoadRef.current = 0; // not read: the next event reloads the whole list
         return;
       }
-      setLeads((prev) => patchList(prev, ids, data));
+      setLeads((prev) => patchList(prev, ids, expandDataRows(data)));
     });
   }
 
@@ -419,13 +405,12 @@ export default function DataList({ employeeId }: DataListProps) {
       .eq("current_owner_id", employeeId)
       .eq("lead_type", "DATA")
       .eq("lead_history.employee_id", employeeId)
-      .eq("lead_history.is_active", true)
-      .limit(STAMP_READ_MAX);
+      .eq("lead_history.is_active", true);
   }
   function syncAfterShortReconnect() {
     return inOrder(async () => {
-      const { data, error } = await stampQuery();
-      const ids = error ? null : leadsToReadAfterReconnect(leadsRef.current, data as Stamp[] | null);
+      const stamps = await readStampPages((from, to) => stampQuery().order("id").range(from, to));
+      const ids = stamps === null ? null : leadsToReadAfterReconnect(leadsRef.current, stamps);
       if (ids === null) void loadLeads();
       else if (ids.length > 0) void loadChangedLeads(ids);
     });

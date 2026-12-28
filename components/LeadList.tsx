@@ -40,7 +40,7 @@ import { useTodayReminders } from "@/lib/todayReminders";
 import { extraFilterFromParam, extraFilterLeads, EXTRA_FILTER_LABELS, type ExtraFilter } from "@/lib/leadListFilters";
 import { withoutInactivitySkips } from "@/lib/inactivityLate";
 import { useRemindedLeads } from "@/lib/useRemindedLeads";
-import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_MAX_IDS, keepList, patchList, reconnectNeedsFullRead, STAMP_READ_MAX, syncedAtOnLeave, takeKeptList, trackHiddenSince, type ClockMark, type Stamp } from "@/lib/listPatch";
+import { changedLeadId, clockMark, earliestMark, leadsToReadAfterReconnect, LIST_FULL_RELOAD_MS, LIST_PATCH_MAX_IDS, keepList, patchList, readStampPages, reconnectNeedsFullRead, syncedAtOnLeave, takeKeptList, trackHiddenSince, type ClockMark } from "@/lib/listPatch";
 import { clearKeptListsOnSignOut } from "@/lib/keptListsSignOut";
 import { useGivenLeadContext } from "@/lib/useGivenLeadContext";
 import { clearNotesCache } from "@/lib/notesCache";
@@ -557,13 +557,12 @@ export default function LeadList({ employeeId }: LeadListProps) {
       .eq("current_owner_id", employeeId)
       .eq("lead_type", "LEAD")
       .eq("lead_history.employee_id", employeeId)
-      .eq("lead_history.is_active", true)
-      .limit(STAMP_READ_MAX);
+      .eq("lead_history.is_active", true);
   }
   function syncAfterShortReconnect() {
     return inOrder(async () => {
-      const { data, error } = await stampQuery();
-      const ids = error ? null : leadsToReadAfterReconnect(leadsRef.current, data as Stamp[] | null);
+      const stamps = await readStampPages((from, to) => stampQuery().order("id").range(from, to));
+      const ids = stamps === null ? null : leadsToReadAfterReconnect(leadsRef.current, stamps);
       if (ids === null) void loadLeads();
       else if (ids.length > 0) void loadChangedLeads(ids);
     });

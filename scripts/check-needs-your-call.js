@@ -67,7 +67,7 @@ if (!/h\.employee_id = v_employee/.test(body) || !/l\.current_owner_id = v_emplo
 if (!/get_my_guard_held_leads\(\)\s*\n?returns jsonb/.test(body)) problems.push("the function must take no parameter");
 if (!/h\.last_call_click_at > r\.last_at/.test(body) || !/h\.outcome_at > r\.last_at/.test(body) || !/activity_type = 'STATUS_UPDATE' and a\.created_at > r\.last_at/.test(body)) problems.push("only a Call tap or a saved result takes a lead out");
 if (/last_activity_at|first_whatsapp_at/.test(body)) problems.push("a note, reminder, stage move or WhatsApp tap must not take a lead out");
-if (!read("components/LeadList.tsx").includes("last_call_click_at") || !read("components/DataList.tsx").includes("last_call_click_at")) problems.push("both pages must load last_call_click_at");
+if (!read("components/LeadList.tsx").includes("last_call_click_at") || !(read("components/DataList.tsx").includes("last_call_click_at") || (read("components/DataList.tsx").includes("shortSelect(DATA_LEAD_KEYS, DATA_HISTORY_KEYS)") && /\["x", "last_call_click_at"\]/.test(read("lib/shortKeys.ts"))))) problems.push("both pages must load last_call_click_at");
 if (!/revoke all on function public\.get_my_guard_held_leads\(\) from public, anon/.test(body)) problems.push("anon must not run it");
 if (!/grant execute on function public\.get_my_guard_held_leads\(\) to authenticated, service_role/.test(body)) problems.push("only authenticated and service_role");
 if (!/security definer set search_path/.test(body)) problems.push("search_path must be pinned");
